@@ -6,8 +6,8 @@ Organize pistas, suspeitos, lugares e teorias como polaroids presas com alfinete
 
 ## Recursos (planejamento)
 
-- **Fase 0 (atual):** esqueleto do módulo, tipo de página `alem-do-veu.board` em `JournalEntryPage`, ficha da página no diário, janela principal (`ApplicationV2`) com pan/zoom, renderizador DOM + SVG de polaroids e fios, temas Cortiça noir e KULT, botão nos controles de cena.
-- **Fase 1:** criar/editar/mover polaroids (imagem ou documento arrastado da barra lateral), puxar fios entre alfinetes com legenda editável, sincronização entre clientes.
+- **Fase 0 (concluída):** esqueleto do módulo, tipo de página `alem-do-veu.board` em `JournalEntryPage`, ficha da página no diário, janela principal (`ApplicationV2`) com pan/zoom, renderizador DOM + SVG de polaroids e fios, temas Cortiça noir e KULT, botão nos controles de cena.
+- **Fase 1 (atual):** criar/editar/mover polaroids (imagem ou documento arrastado da barra lateral), puxar fios entre alfinetes com legenda flutuante editável, rótulos nos fios e sincronização por chave entre clientes.
 - **Fase 2:** quadros de grupo e pessoais, página de bastidores (ocultos só do Mestre) e revelação, sugestões via `User#query`.
 - **Fase 3:** projeção editável diretamente na cena.
 - **Fase 4:** cursores e ping ao vivo via socket, sons, animação ao revelar e efeitos do tema KULT.

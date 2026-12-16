@@ -11,6 +11,10 @@ import { fileURLToPath } from "node:url";
 
 import { BOARD_TYPE, DEFAULT_LEGEND, MODULE_ID, POLAROID } from "../scripts/constants.mjs";
 import {
+  centeredPolaroidPos, clampRotation, extractDocumentCard, findConnectedLinkIds,
+  findExistingLink, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
+} from "../scripts/data/board-ops.mjs";
+import {
   ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld, wheelFactor, worldToScreen, zoomAt
 } from "../scripts/render/viewport.mjs";
 import { dashArray, pinPoint, stringMidpoint, stringPath } from "../scripts/render/strings.mjs";
@@ -146,4 +150,61 @@ test("templates: cada template tem exatamente um elemento raiz", () => {
     const raw = fs.readFileSync(file, "utf8").replace(/\{\{!--[\s\S]*?--\}\}/g, "").trim();
     assert.ok(raw.startsWith("<") && raw.endsWith(">"), `Template sem elemento raiz único: ${path.basename(file)}`);
   }
+});
+
+test("board-ops: coordenadas, inclinação e centragem de polaroid", () => {
+  assert.equal(roundCoord(12.6), 13);
+  assert.equal(roundCoord(Number.NaN), 0);
+  assert.equal(clampRotation(45), 30);
+  assert.equal(clampRotation(-45), -30);
+  assert.equal(clampRotation(-2.34), -2.3);
+  assert.equal(randomRotation(() => 0), -4.5);
+  assert.equal(randomRotation(() => 1), 4.5);
+  assert.deepEqual(centeredPolaroidPos(200, 300), {
+    x: Math.round(200 - POLAROID.width / 2),
+    y: Math.round(300 - POLAROID.height / 2)
+  });
+});
+
+test("board-ops: findExistingLink e findConnectedLinkIds", () => {
+  const links = {
+    l1: { from: "a", to: "b", type: "confirmed" },
+    l2: { from: "b", to: "c", type: "suspicion" }
+  };
+  assert.equal(findExistingLink(links, "a", "b")?.[0], "l1");
+  assert.equal(findExistingLink(links, "b", "a")?.[0], "l1");
+  assert.equal(findExistingLink(links, "a", "c"), null);
+  assert.deepEqual(findConnectedLinkIds(links, "b").sort(), ["l1", "l2"]);
+  assert.deepEqual(findConnectedLinkIds(links, "a"), ["l1"]);
+  assert.deepEqual(findConnectedLinkIds(links, "z"), []);
+});
+
+test("board-ops: extractDocumentCard funciona de forma agnóstica para cada tipo de documento", () => {
+  const actor = { name: "Helena Voss", img: "portraits/helena.webp", uuid: "Actor.abc" };
+  assert.deepEqual(extractDocumentCard(actor), { img: "portraits/helena.webp", caption: "Helena Voss", uuid: "Actor.abc", pin: "#b3121b" });
+
+  const imgPage = { name: "Foto do beco", type: "image", src: "clues/alley.jpg", uuid: "JournalEntry.j1.JournalEntryPage.p1" };
+  assert.equal(extractDocumentCard(imgPage).img, "clues/alley.jpg");
+
+  const scene = { name: "Apartamento 4B", thumb: "scenes/apt-thumb.webp", background: { src: "scenes/apt.webp" }, uuid: "Scene.s1" };
+  assert.equal(extractDocumentCard(scene).img, "scenes/apt-thumb.webp");
+
+  const journal = { name: "Dossiê", pages: [{ type: "text" }, { type: "image", src: "clues/doc.png" }], uuid: "JournalEntry.j2" };
+  assert.equal(extractDocumentCard(journal).img, "clues/doc.png");
+
+  const textOnly = { name: "Nota", uuid: "JournalEntry.j3" };
+  assert.equal(extractDocumentCard(textOnly).img, null);
+});
+
+test("board-ops: sortedLegendEntries e slugifyKey", () => {
+  const entries = sortedLegendEntries({
+    b: { sort: 2 },
+    a: { sort: 0 },
+    c: { sort: 1 }
+  });
+  assert.deepEqual(entries.map(([k]) => k), ["a", "c", "b"]);
+  assert.equal(slugifyKey("Pista Falsa!", []), "pista-falsa");
+  assert.equal(slugifyKey("Pista Falsa!", ["pista-falsa"]), "pista-falsa-2");
+  assert.equal(slugifyKey("Áéíõü", []), "aeiou");
+  assert.equal(slugifyKey("   ", []), "fio");
 });

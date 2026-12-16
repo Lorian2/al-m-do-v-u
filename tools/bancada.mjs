@@ -61,6 +61,9 @@ const pacote = (m, extra) => ({
 });
 const uid = { gm: "gmgmgmgmgmgmgmgm", jogador: "jogadorjogadorjj" };
 
+const atores = fs.existsSync(path.join(dados, "atores.json")) ? ler("atores.json") : [];
+const primeiroAtor = atores[0] ? { ...atores[0], folder: null, ownership: { default: 3 }, _stats: undefined } : null;
+
 const mundo = {
   userId: uid[usuario],
   release: { generation: 14, build: 364, channel: "stable", suffix: "", time: 0, node_version: 24, download: "", notes: "", maxGeneration: 14, maxStableGeneration: 14 },
@@ -73,7 +76,7 @@ const mundo = {
   systemUpdate: null, coreUpdate: {}, activeUsers: [uid[usuario]], packageWarnings: {}, serverTime: 0, documentTypes: {},
   settings: [],
   users: Object.entries(TIPOS).map(([n, role]) => ({ _id: uid[n], name: n, role, color: "#cc2929", character: null, pronouns: "", hotbar: {}, permissions: {}, flags: {} })),
-  actors: [], items: [], messages: [], scenes: [], journal: [], folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: []
+  actors: primeiroAtor ? [primeiroAtor] : [], items: [], messages: [], scenes: [], journal: [], folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: []
 };
 
 const corpo = fs.readFileSync(path.join(cache, "templates/views/game.hbs"), "utf8");

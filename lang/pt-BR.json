@@ -9,6 +9,11 @@
     "DefaultGroupBoardName": "Quadro da Investigação",
     "DefaultPersonalBoardName": "Quadro de {user}",
     "DefaultBackstageBoardName": "Bastidores (Ocultos)",
+    "Common": {
+      "Save": "Salvar",
+      "Edit": "Editar",
+      "Delete": "Excluir"
+    },
     "Controls": {
       "OpenBoard": "Abrir Além do Véu (Quadro de Investigação)"
     },
@@ -25,18 +30,60 @@
       "cork": "Cortiça noir",
       "kult": "KULT — Além do Véu"
     },
+    "Dash": {
+      "solid": "Contínuo",
+      "dashed": "Tracejado",
+      "dotted": "Pontilhado"
+    },
     "Legend": {
       "confirmed": "Confirmado",
       "suspicion": "Suspeita",
       "contradiction": "Contradição"
     },
+    "LegendPanel": {
+      "Title": "Fios",
+      "Edit": "Personalizar legenda"
+    },
+    "Hints": {
+      "PinDrag": "Arraste até outro cartão para ligar um fio",
+      "BoardUsage": "Arraste de um alfinete a outro para ligar fios · Solte fichas da barra lateral"
+    },
     "Toolbar": {
+      "AddPolaroid": "Polaroid",
+      "AddPolaroidTooltip": "Adicionar uma nova polaroid ao quadro",
+      "ToggleTheme": "Alternar tema (Cortiça noir / KULT)",
       "NodesTooltip": "Cartões no quadro",
       "LinksTooltip": "Fios ligados",
       "ZoomIn": "Aproximar",
       "ZoomOut": "Afastar",
       "ResetZoom": "Zoom 100%",
       "Fit": "Enquadrar tudo"
+    },
+    "NodeEditor": {
+      "CreateTitle": "Nova Polaroid",
+      "EditTitle": "Editar Polaroid",
+      "Image": "Imagem",
+      "Caption": "Legenda",
+      "CaptionPlaceholder": "Quem, onde ou o que foi encontrado...",
+      "PinColor": "Alfinete",
+      "Rotation": "Inclinação",
+      "OpenDocument": "Abrir documento ligado",
+      "Unlink": "Desvincular documento",
+      "Untitled": "Sem legenda"
+    },
+    "LinkEditor": {
+      "Title": "Editar Fio",
+      "Type": "Significado",
+      "Label": "Rótulo no fio",
+      "LabelPlaceholder": "Opcional (ex.: visto junto às 23h)"
+    },
+    "LegendEditor": {
+      "Title": "Legenda dos Fios",
+      "Color": "Cor",
+      "LabelPlaceholder": "Nome do tipo de fio",
+      "Dash": "Traço",
+      "AddType": "Adicionar tipo",
+      "NewLabel": "Nova ligação"
     },
     "Board": {
       "FIELDS": {
@@ -56,6 +103,7 @@
     },
     "Notify": {
       "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
+      "ReadOnlyBoard": "Você só tem permissão de leitura neste quadro.",
       "DocumentNotFound": "O documento ligado a este cartão não existe mais.",
       "NoPermission": "Você não tem permissão para abrir o documento ligado a este cartão."
     }

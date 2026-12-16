@@ -1,0 +1,66 @@
+<div class="adv-editor-body">
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.Image"}}</label>
+    <div class="form-fields">
+      <file-picker type="image" name="img" value="{{img}}"></file-picker>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.Caption"}}</label>
+    <div class="form-fields">
+      <input type="text" name="caption" value="{{caption}}" placeholder="{{localize 'ALEM_DO_VEU.NodeEditor.CaptionPlaceholder'}}">
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.PinColor"}}</label>
+    <div class="form-fields adv-pin-picker">
+      <div class="adv-swatches">
+        {{#each pinColors}}
+          <button type="button" class="adv-swatch {{#if active}}active{{/if}}" data-action="pickPin" data-color="{{color}}" style="--swatch: {{color}}" aria-label="{{color}}"></button>
+        {{/each}}
+      </div>
+      <input type="color" name="pin" value="{{pin}}">
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.Rotation"}}</label>
+    <div class="form-fields adv-range-row">
+      <input type="range" name="rotation" min="-15" max="15" step="0.5" value="{{rotation}}">
+      <span class="adv-range-readout" data-rotation-readout>{{rotation}}°</span>
+    </div>
+  </div>
+
+  <input type="hidden" name="uuid" value="{{uuid}}">
+  {{#if uuid}}
+  <div class="adv-linked-box">
+    <span class="adv-linked-info">
+      <i class="fa-solid fa-link"></i>
+      <span>{{linkedName}}</span>
+    </span>
+    <div class="adv-linked-actions">
+      <button type="button" class="adv-btn" data-action="openLinked" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.OpenDocument'}}">
+        <i class="fa-solid fa-up-right-from-square"></i>
+      </button>
+      <button type="button" class="adv-btn" data-action="unlink" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.Unlink'}}">
+        <i class="fa-solid fa-link-slash"></i>
+      </button>
+    </div>
+  </div>
+  {{/if}}
+
+  <footer class="adv-editor-footer">
+    {{#if isEdit}}
+      <button type="button" class="adv-btn adv-btn-danger" data-action="deleteNode">
+        <i class="fa-solid fa-trash"></i>
+        {{localize "ALEM_DO_VEU.Common.Delete"}}
+      </button>
+    {{/if}}
+    <button type="submit" class="adv-open-btn">
+      <i class="fa-solid fa-check"></i>
+      {{localize "ALEM_DO_VEU.Common.Save"}}
+    </button>
+  </footer>
+</div>

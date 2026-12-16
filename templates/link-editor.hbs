@@ -1,0 +1,36 @@
+<div class="adv-editor-body">
+  <p class="adv-link-endpoints">
+    <strong>{{fromName}}</strong>
+    <i class="fa-solid fa-arrows-left-right"></i>
+    <strong>{{toName}}</strong>
+  </p>
+
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.LinkEditor.Type"}}</label>
+    <div class="form-fields">
+      <select name="type">
+        {{#each types}}
+          <option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.LinkEditor.Label"}}</label>
+    <div class="form-fields">
+      <input type="text" name="label" value="{{label}}" placeholder="{{localize 'ALEM_DO_VEU.LinkEditor.LabelPlaceholder'}}">
+    </div>
+  </div>
+
+  <footer class="adv-editor-footer">
+    <button type="button" class="adv-btn adv-btn-danger" data-action="deleteLink">
+      <i class="fa-solid fa-trash"></i>
+      {{localize "ALEM_DO_VEU.Common.Delete"}}
+    </button>
+    <button type="submit" class="adv-open-btn">
+      <i class="fa-solid fa-check"></i>
+      {{localize "ALEM_DO_VEU.Common.Save"}}
+    </button>
+  </footer>
+</div>

@@ -1,4 +1,25 @@
 <header class="adv-toolbar">
+  <div class="adv-toolbar-group adv-edit-controls">
+    {{#if canEdit}}
+      <button type="button" class="adv-btn adv-btn-primary" data-action="addPolaroid" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddPolaroidTooltip'}}">
+        <i class="fa-solid fa-camera-retro"></i>
+        <span>{{localize "ALEM_DO_VEU.Toolbar.AddPolaroid"}}</span>
+      </button>
+      <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
+        <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
+      </button>
+      {{#if hasSelection}}
+        <span class="adv-sep"></span>
+        <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button type="button" class="adv-btn adv-btn-danger" data-action="deleteSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Delete'}}">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      {{/if}}
+    {{/if}}
+  </div>
+
   <div class="adv-toolbar-group adv-stats">
     <span class="adv-stat" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.NodesTooltip'}}">
       <i class="fa-solid fa-image"></i>

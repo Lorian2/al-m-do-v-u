@@ -18,9 +18,16 @@
   <div class="demo-bar">
     <div class="group">
       <strong>Além do Véu</strong>
-      <span>— pré-visualização fora do Foundry (Fase 0)</span>
+      <span>— pré-visualização interativa (arraste cartões e puxe fios pelos alfinetes)</span>
     </div>
     <div class="group">
+      <label>Fio:
+        <select id="linkType">
+          <option value="confirmed">Confirmado</option>
+          <option value="suspicion">Suspeita</option>
+          <option value="contradiction">Contradição</option>
+        </select>
+      </label>
       <label>Tema:
         <select id="theme">
           <option value="cork">Cortiça noir</option>
@@ -33,10 +40,12 @@
       <button id="fit" type="button">Enquadrar</button>
     </div>
   </div>
-  <div id="stage"></div>
+  <div id="stage" tabindex="0"></div>
 
   <script type="module">
     import { DEFAULT_LEGEND } from "/scripts/constants.mjs";
+    import { findConnectedLinkIds, findExistingLink } from "/scripts/data/board-ops.mjs";
+    import { BoardInteraction } from "/scripts/render/interaction.mjs";
     import { BoardRenderer } from "/scripts/render/renderer.mjs";
 
     const svgPhoto = (bg, accent, label) =>
@@ -59,15 +68,44 @@
         n4: { kind: "polaroid", x: 320, y: 70, rotation: -4.1, img: svgPhoto("#1b1a22", "#695b80", "TESTEMUNHA"), caption: "Porteiro — contradiz o horário", pin: "#1f4fa3", uuid: "Actor.demo4" }
       },
       links: {
-        l1: { from: "n1", to: "n3", type: "confirmed", label: "" },
+        l1: { from: "n1", to: "n3", type: "confirmed", label: "mesmo glifo" },
         l2: { from: "n2", to: "n3", type: "suspicion", label: "" },
-        l3: { from: "n2", to: "n4", type: "contradiction", label: "" },
+        l3: { from: "n2", to: "n4", type: "contradiction", label: "22h vs 00h" },
         l4: { from: "n1", to: "n2", type: "confirmed", label: "" }
       }
     };
 
+    let linkSeq = 10;
+    const linkTypeSelect = document.getElementById("linkType");
     const stage = document.getElementById("stage");
-    const renderer = new BoardRenderer(stage);
+    const renderer = new BoardRenderer(stage, { editable: true });
+    new BoardInteraction(renderer, {
+      getActiveLinkStyle: () => sample.legend[linkTypeSelect.value] ?? sample.legend.confirmed
+    });
+
+    renderer.addEventListener("nodemove", e => {
+      const n = sample.nodes[e.detail.id];
+      if (!n) return;
+      n.x = e.detail.x;
+      n.y = e.detail.y;
+      renderer.sync(sample);
+    });
+    renderer.addEventListener("linkcreate", e => {
+      const existing = findExistingLink(sample.links, e.detail.from, e.detail.to);
+      if (existing) existing[1].type = linkTypeSelect.value;
+      else sample.links[`l${++linkSeq}`] = { from: e.detail.from, to: e.detail.to, type: linkTypeSelect.value, label: "" };
+      renderer.sync(sample);
+    });
+    renderer.addEventListener("nodedelete", e => {
+      delete sample.nodes[e.detail.id];
+      for (const lid of findConnectedLinkIds(sample.links, e.detail.id)) delete sample.links[lid];
+      renderer.sync(sample);
+    });
+    renderer.addEventListener("linkdelete", e => {
+      delete sample.links[e.detail.id];
+      renderer.sync(sample);
+    });
+
     renderer.sync(sample);
     requestAnimationFrame(() => renderer.fit());
 

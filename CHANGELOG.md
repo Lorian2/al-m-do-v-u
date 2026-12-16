@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-16
+
+### Fase 1 — Polaroids e Fios (MVP)
+- Camada de escrita `board-store.mjs` e operações puras `board-ops.mjs` com atualizações por chave (`system.nodes.<id>`) e exclusões com `foundry.data.operators.ForcedDeletion`.
+- Interações no quadro (`BoardInteraction`): arrastar polaroids com atualização dos fios em tempo real, puxar fios de alfinete a alfinete com prévia elástica, selecionar/excluir (botões no cartão, barra ou `Delete`), clique duplo e botão direito.
+- Arrastar e soltar (drag & drop) agnóstico de documentos da barra lateral (`Actor`, `Item`, `JournalEntry`, `JournalEntryPage`, `Scene`) e URLs de imagem direto para o quadro.
+- Editores `ApplicationV2`: `NodeEditor` (com `<file-picker>`, legenda, cores de alfinete, inclinação e documento vinculado), `LinkEditor` (tipo e rótulo no ponto médio) e `LegendEditor` (personalizar cores, traços e significados).
+- Painel flutuante da legenda de fios no canto do quadro e alternância rápida de tema (Cortiça noir / KULT).
+
 ## [0.1.0] - 2026-12-16
 
 ### Fase 0 — Esqueleto

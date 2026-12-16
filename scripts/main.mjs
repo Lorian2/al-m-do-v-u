@@ -4,8 +4,12 @@
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
 import { BoardData } from "./data/board-model.mjs";
+import * as store from "./data/board-store.mjs";
 import { BoardApp } from "./apps/board-app.mjs";
 import { BoardSheet } from "./apps/board-sheet.mjs";
+import { LegendEditor } from "./apps/legend-editor.mjs";
+import { LinkEditor } from "./apps/link-editor.mjs";
+import { NodeEditor } from "./apps/node-editor.mjs";
 import { createBoard, findDefaultBoard, listBoards } from "./util.mjs";
 
 /** Abre um quadro específico, o quadro padrão, ou cria o quadro do grupo (se for Mestre). */
@@ -41,6 +45,10 @@ Hooks.once("init", () => {
     mod.api = {
       BoardApp,
       BoardData,
+      NodeEditor,
+      LinkEditor,
+      LegendEditor,
+      store,
       openBoard,
       listBoards,
       findDefaultBoard,

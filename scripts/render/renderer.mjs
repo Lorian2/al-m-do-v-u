@@ -1,15 +1,16 @@
 /**
- * Desenha um quadro (cartões em DOM + fios em SVG) dentro de um contêiner qualquer.
+ * Desenha um quadro (cartões em DOM + fios em SVG + rótulos de fios) dentro de um contêiner qualquer.
  * A janela usa pan/zoom próprios; a projeção na cena (fase 3) vai comandar a vista de fora.
  *
  * Estrutura gerada:
- *   .adv-stage            (o contêiner recebido: recorta e recebe o mouse)
- *     .adv-world          (transform: translate + scale)
- *       .adv-nodes        cartões
- *       svg.adv-strings   fios por cima das fotos, de alfinete a alfinete
+ *   .adv-stage                (o contêiner recebido: recorta e recebe o mouse)
+ *     .adv-world              (transform: translate + scale)
+ *       .adv-nodes            cartões (polaroids)
+ *       svg.adv-strings       fios de alfinete a alfinete + prévia ao puxar fio
+ *       .adv-link-labels      rótulos dos fios no ponto médio da curva
  */
 import { POLAROID } from "../constants.mjs";
-import { dashArray, pinPoint, stringPath } from "./strings.mjs";
+import { dashArray, pinPoint, stringMidpoint, stringPath } from "./strings.mjs";
 import { clampZoom, fitView, nodesBounds, wheelFactor, zoomAt } from "./viewport.mjs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -19,16 +20,29 @@ export class BoardRenderer extends EventTarget {
   /**
    * @param {HTMLElement} stage
    * @param {object} [options]
-   * @param {boolean} [options.panZoom=true]  liga pan e zoom com o mouse
+   * @param {boolean} [options.panZoom=true]   liga pan e zoom com o mouse
+   * @param {boolean} [options.editable=false] mostra controles de edição nos cartões e permite editar
+   * @param {{ edit?: string, open?: string, remove?: string, pinHint?: string }} [options.labels]
    */
-  constructor(stage, { panZoom = true } = {}) {
+  constructor(stage, { panZoom = true, editable = false, labels = {} } = {}) {
     super();
     this.stage = stage;
+    this.editable = editable;
+    this.labels = {
+      edit: labels.edit ?? "Editar",
+      open: labels.open ?? "Abrir documento",
+      remove: labels.remove ?? "Excluir",
+      pinHint: labels.pinHint ?? "Arraste até outro cartão para ligar um fio"
+    };
     this.view = { x: 0, y: 0, zoom: 1 };
     this.data = null;
+    /** @type {{ kind: "node"|"link"|null, id: string|null }} */
+    this.selection = { kind: null, id: null };
+    /** Posições temporárias durante arrasto (sem mutar this.data). */
+    this.livePositions = new Map();
     /** @type {Map<string, HTMLElement>} */
     this.nodeEls = new Map();
-    /** @type {Map<string, SVGPathElement>} */
+    /** @type {Map<string, { group: SVGGElement, hit: SVGPathElement, line: SVGPathElement, labelEl: HTMLElement|null }>} */
     this.linkEls = new Map();
     this.#build();
     if (panZoom) this.#bindPanZoom();
@@ -38,17 +52,28 @@ export class BoardRenderer extends EventTarget {
     return this.stage.ownerDocument;
   }
 
+  setEditable(editable) {
+    this.editable = !!editable;
+    this.stage.classList.toggle("adv-editable", this.editable);
+  }
+
   #build() {
     const d = this.doc;
     this.stage.classList.add("adv-stage");
+    this.stage.classList.toggle("adv-editable", this.editable);
     this.world = d.createElement("div");
     this.world.className = "adv-world";
     this.nodesLayer = d.createElement("div");
     this.nodesLayer.className = "adv-nodes";
     this.svg = d.createElementNS(SVG_NS, "svg");
     this.svg.classList.add("adv-strings");
-    this.svg.setAttribute("aria-hidden", "true");
-    this.world.append(this.nodesLayer, this.svg);
+    this.previewPath = d.createElementNS(SVG_NS, "path");
+    this.previewPath.classList.add("adv-string", "adv-string-preview");
+    this.previewPath.hidden = true;
+    this.svg.append(this.previewPath);
+    this.labelsLayer = d.createElement("div");
+    this.labelsLayer.className = "adv-link-labels";
+    this.world.append(this.nodesLayer, this.svg, this.labelsLayer);
     this.stage.replaceChildren(this.world);
     this.applyView();
   }
@@ -66,7 +91,6 @@ export class BoardRenderer extends EventTarget {
   applyView() {
     const { x, y, zoom } = this.view;
     this.world.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
-    // O fundo de cortiça acompanha o pan e o zoom (variáveis lidas pelo CSS).
     this.stage.style.setProperty("--adv-zoom", String(zoom));
     this.stage.style.setProperty("--adv-px", `${x}px`);
     this.stage.style.setProperty("--adv-py", `${y}px`);
@@ -76,6 +100,15 @@ export class BoardRenderer extends EventTarget {
   zoomBy(factor) {
     const { width, height } = this.stage.getBoundingClientRect();
     this.setView(zoomAt(this.view, width / 2, height / 2, factor));
+  }
+
+  /** Centro atual da tela em coordenadas do quadro. */
+  viewportCenter() {
+    const { width, height } = this.stage.getBoundingClientRect();
+    return {
+      x: (width / 2 - this.view.x) / this.view.zoom,
+      y: (height / 2 - this.view.y) / this.view.zoom
+    };
   }
 
   /** Enquadra todos os cartões (ou centraliza a origem se o quadro estiver vazio). */
@@ -90,8 +123,8 @@ export class BoardRenderer extends EventTarget {
     let drag = null;
 
     stage.addEventListener("pointerdown", event => {
-      const onCard = event.target.closest?.(".adv-node");
-      const pan = (event.button === 1) || (event.button === 0 && !onCard);
+      const onInteractive = event.target.closest?.(".adv-node, .adv-string-group, .adv-link-label");
+      const pan = (event.button === 1) || (event.button === 0 && !onInteractive);
       if (!pan) return;
       event.preventDefault();
       drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY, vx: this.view.x, vy: this.view.y };
@@ -120,8 +153,78 @@ export class BoardRenderer extends EventTarget {
       this.setView(zoomAt(this.view, event.clientX - rect.left, event.clientY - rect.top, wheelFactor(event.deltaY, event.deltaMode)));
     }, { passive: false });
 
-    // Evita o "autoscroll" do botão do meio no Windows.
     stage.addEventListener("mousedown", event => { if (event.button === 1) event.preventDefault(); });
+  }
+
+  /* ---------------------------------------- */
+  /*  Seleção e prévia ao vivo                 */
+  /* ---------------------------------------- */
+
+  select(kind, id) {
+    if (this.selection.kind === kind && this.selection.id === id) return;
+    this.#clearSelectionClasses();
+    this.selection = { kind, id };
+    if (kind === "node" && id) {
+      this.nodeEls.get(id)?.classList.add("adv-selected");
+    } else if (kind === "link" && id) {
+      const entry = this.linkEls.get(id);
+      entry?.group.classList.add("adv-selected");
+      entry?.labelEl?.classList.add("adv-selected");
+    }
+    this.dispatchEvent(new CustomEvent("selectionchange", { detail: { ...this.selection } }));
+  }
+
+  clearSelection() {
+    this.select(null, null);
+  }
+
+  #clearSelectionClasses() {
+    for (const el of this.nodeEls.values()) el.classList.remove("adv-selected");
+    for (const entry of this.linkEls.values()) {
+      entry.group.classList.remove("adv-selected");
+      entry.labelEl?.classList.remove("adv-selected");
+    }
+  }
+
+  /** Move um cartão só na tela (60fps durante arrasto) e atualiza os fios ligados a ele. */
+  setNodePosition(id, x, y) {
+    const el = this.nodeEls.get(id);
+    if (!el) return;
+    this.livePositions.set(id, { x, y });
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    this.#refreshConnectedLinks(id);
+  }
+
+  /** Limpa a posição temporária de arrasto de um cartão. */
+  clearLivePosition(id) {
+    this.livePositions.delete(id);
+  }
+
+  /** Posição efetiva (temporária durante arrasto ou salva no documento). */
+  getNodePosition(id) {
+    const live = this.livePositions.get(id);
+    if (live) return live;
+    const node = this.data?.nodes?.[id];
+    return node ? { x: node.x, y: node.y } : null;
+  }
+
+  /** Mostra o fio elástico enquanto o usuário arrasta a partir de um alfinete. */
+  setPreviewLink(fromId, targetPoint, style = {}) {
+    const pos = this.getNodePosition(fromId);
+    if (!pos) return;
+    const a = pinPoint(pos);
+    this.previewPath.setAttribute("d", stringPath(a, targetPoint));
+    this.previewPath.style.setProperty("--adv-string", String(style.color || "#b3121b"));
+    const dash = dashArray(style.dash || "solid");
+    if (dash) this.previewPath.setAttribute("stroke-dasharray", dash);
+    else this.previewPath.removeAttribute("stroke-dasharray");
+    this.previewPath.hidden = false;
+  }
+
+  clearPreviewLink() {
+    this.previewPath.hidden = true;
+    this.previewPath.removeAttribute("d");
   }
 
   /* ---------------------------------------- */
@@ -134,7 +237,9 @@ export class BoardRenderer extends EventTarget {
    */
   sync(data) {
     this.data = data;
+    this.livePositions.clear();
     this.stage.dataset.theme = data.theme;
+
     const seen = new Set();
     for (const [id, node] of Object.entries(data.nodes)) {
       seen.add(id);
@@ -147,7 +252,11 @@ export class BoardRenderer extends EventTarget {
       this.#updateNode(el, node);
     }
     for (const [id, el] of this.nodeEls) {
-      if (!seen.has(id)) { el.remove(); this.nodeEls.delete(id); }
+      if (!seen.has(id)) {
+        el.remove();
+        this.nodeEls.delete(id);
+        if (this.selection.kind === "node" && this.selection.id === id) this.clearSelection();
+      }
     }
     this.#syncLinks(data);
   }
@@ -157,8 +266,19 @@ export class BoardRenderer extends EventTarget {
     const el = d.createElement("figure");
     el.className = "adv-node adv-polaroid";
     el.dataset.nodeId = id;
+
     const pin = d.createElement("span");
     pin.className = "adv-pin";
+    pin.title = this.labels.pinHint;
+
+    const actions = d.createElement("div");
+    actions.className = "adv-card-actions";
+    actions.append(
+      this.#makeCardBtn("open", "fa-solid fa-up-right-from-square", this.labels.open),
+      this.#makeCardBtn("edit", "fa-solid fa-pen", this.labels.edit),
+      this.#makeCardBtn("delete", "fa-solid fa-trash", this.labels.remove)
+    );
+
     const photo = d.createElement("div");
     photo.className = "adv-photo";
     const img = d.createElement("img");
@@ -170,16 +290,31 @@ export class BoardRenderer extends EventTarget {
       if (!img.src.endsWith(PLACEHOLDER)) { img.src = PLACEHOLDER; el.classList.add("adv-missing"); }
     });
     photo.append(img);
+
     const caption = d.createElement("figcaption");
-    el.append(pin, photo, caption);
+    el.append(pin, actions, photo, caption);
     return el;
+  }
+
+  #makeCardBtn(action, iconClass, title) {
+    const d = this.doc;
+    const btn = d.createElement("button");
+    btn.type = "button";
+    btn.className = `adv-card-btn adv-card-btn-${action}`;
+    btn.dataset.cardAction = action;
+    btn.title = title;
+    btn.setAttribute("aria-label", title);
+    const icon = d.createElement("i");
+    icon.className = iconClass;
+    btn.append(icon);
+    return btn;
   }
 
   #updateNode(el, node) {
     el.style.left = `${node.x}px`;
     el.style.top = `${node.y}px`;
     el.style.setProperty("--adv-rot", `${node.rotation}deg`);
-    el.style.setProperty("--adv-pin", node.pin);
+    el.style.setProperty("--adv-pin", String(node.pin || "#b3121b"));
     el.classList.toggle("adv-linked-doc", !!node.uuid);
     const img = el.querySelector("img");
     const src = node.img || PLACEHOLDER;
@@ -197,28 +332,86 @@ export class BoardRenderer extends EventTarget {
   #syncLinks(data) {
     const seen = new Set();
     for (const [id, link] of Object.entries(data.links)) {
-      const a = data.nodes[link.from];
-      const b = data.nodes[link.to];
+      const a = this.getNodePosition(link.from);
+      const b = this.getNodePosition(link.to);
       if (!a || !b || link.from === link.to) continue;
       seen.add(id);
-      let path = this.linkEls.get(id);
-      if (!path) {
-        path = this.doc.createElementNS(SVG_NS, "path");
-        path.classList.add("adv-string");
-        path.dataset.linkId = id;
-        this.linkEls.set(id, path);
-        this.svg.append(path);
+      let entry = this.linkEls.get(id);
+      if (!entry) {
+        entry = this.#createLink(id);
+        this.linkEls.set(id, entry);
+        // Insere antes do fio de prévia para a prévia ficar sempre por cima.
+        this.svg.insertBefore(entry.group, this.previewPath);
       }
-      const style = data.legend[link.type] ?? data.legend.confirmed ?? { color: "#b3121b", dash: "solid" };
-      path.setAttribute("d", stringPath(pinPoint(a), pinPoint(b)));
-      path.style.setProperty("--adv-string", style.color);
-      const dash = dashArray(style.dash);
-      if (dash) path.setAttribute("stroke-dasharray", dash);
-      else path.removeAttribute("stroke-dasharray");
-      path.dataset.type = link.type;
+      this.#updateLink(id, entry, link, data);
     }
-    for (const [id, path] of this.linkEls) {
-      if (!seen.has(id)) { path.remove(); this.linkEls.delete(id); }
+    for (const [id, entry] of this.linkEls) {
+      if (!seen.has(id)) {
+        entry.group.remove();
+        entry.labelEl?.remove();
+        this.linkEls.delete(id);
+        if (this.selection.kind === "link" && this.selection.id === id) this.clearSelection();
+      }
+    }
+  }
+
+  #createLink(id) {
+    const d = this.doc;
+    const group = d.createElementNS(SVG_NS, "g");
+    group.classList.add("adv-string-group");
+    group.dataset.linkId = id;
+    const hit = d.createElementNS(SVG_NS, "path");
+    hit.classList.add("adv-string-hit");
+    const line = d.createElementNS(SVG_NS, "path");
+    line.classList.add("adv-string");
+    line.dataset.linkId = id;
+    group.append(hit, line);
+    return { group, hit, line, labelEl: null };
+  }
+
+  #updateLink(id, entry, link, data) {
+    const posA = this.getNodePosition(link.from);
+    const posB = this.getNodePosition(link.to);
+    if (!posA || !posB) return;
+    const a = pinPoint(posA);
+    const b = pinPoint(posB);
+    const dAttr = stringPath(a, b);
+    const style = data.legend[link.type] ?? Object.values(data.legend)[0] ?? { color: "#b3121b", dash: "solid" };
+
+    entry.hit.setAttribute("d", dAttr);
+    entry.line.setAttribute("d", dAttr);
+    entry.line.style.setProperty("--adv-string", String(style.color || "#b3121b"));
+    entry.line.dataset.type = link.type;
+    const dash = dashArray(style.dash);
+    if (dash) entry.line.setAttribute("stroke-dasharray", dash);
+    else entry.line.removeAttribute("stroke-dasharray");
+
+    if (link.label) {
+      if (!entry.labelEl) {
+        const el = this.doc.createElement("span");
+        el.className = "adv-link-label";
+        el.dataset.linkId = id;
+        this.labelsLayer.append(el);
+        entry.labelEl = el;
+      }
+      const mid = stringMidpoint(a, b);
+      entry.labelEl.textContent = link.label;
+      entry.labelEl.style.left = `${mid.x}px`;
+      entry.labelEl.style.top = `${mid.y}px`;
+      entry.labelEl.style.setProperty("--adv-string", String(style.color || "#b3121b"));
+      entry.labelEl.classList.toggle("adv-selected", this.selection.kind === "link" && this.selection.id === id);
+    } else if (entry.labelEl) {
+      entry.labelEl.remove();
+      entry.labelEl = null;
+    }
+  }
+
+  #refreshConnectedLinks(nodeId) {
+    if (!this.data) return;
+    for (const [id, link] of Object.entries(this.data.links)) {
+      if (link.from !== nodeId && link.to !== nodeId) continue;
+      const entry = this.linkEls.get(id);
+      if (entry) this.#updateLink(id, entry, link, this.data);
     }
   }
 
@@ -226,5 +419,6 @@ export class BoardRenderer extends EventTarget {
     this.stage.replaceChildren();
     this.nodeEls.clear();
     this.linkEls.clear();
+    this.livePositions.clear();
   }
 }

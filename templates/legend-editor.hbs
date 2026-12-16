@@ -1,0 +1,29 @@
+<div class="adv-editor-body">
+  <div class="adv-legend-list">
+    {{#each rows}}
+    <div class="adv-legend-row" data-key="{{key}}">
+      <input type="color" data-field="color" value="{{color}}" aria-label="{{localize 'ALEM_DO_VEU.LegendEditor.Color'}}">
+      <input type="text" data-field="label" value="{{label}}" placeholder="{{localize 'ALEM_DO_VEU.LegendEditor.LabelPlaceholder'}}">
+      <select data-field="dash" aria-label="{{localize 'ALEM_DO_VEU.LegendEditor.Dash'}}">
+        {{#each dashes}}
+          <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+        {{/each}}
+      </select>
+      <button type="button" class="adv-btn" data-action="removeRow" data-index="{{index}}" {{#unless ../canRemove}}disabled{{/unless}} data-tooltip="{{localize 'ALEM_DO_VEU.Common.Delete'}}">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    {{/each}}
+  </div>
+
+  <footer class="adv-editor-footer">
+    <button type="button" class="adv-btn" data-action="addRow">
+      <i class="fa-solid fa-plus"></i>
+      {{localize "ALEM_DO_VEU.LegendEditor.AddType"}}
+    </button>
+    <button type="submit" class="adv-open-btn">
+      <i class="fa-solid fa-check"></i>
+      {{localize "ALEM_DO_VEU.Common.Save"}}
+    </button>
+  </footer>
+</div>

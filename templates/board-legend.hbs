@@ -1,0 +1,21 @@
+<aside class="adv-legend-panel">
+  <div class="adv-legend-head">
+    <span class="adv-legend-title">{{localize "ALEM_DO_VEU.LegendPanel.Title"}}</span>
+    {{#if canEdit}}
+      <button type="button" class="adv-legend-edit" data-action="editLegend" data-tooltip="{{localize 'ALEM_DO_VEU.LegendPanel.Edit'}}" aria-label="{{localize 'ALEM_DO_VEU.LegendPanel.Edit'}}">
+        <i class="fa-solid fa-sliders"></i>
+      </button>
+    {{/if}}
+  </div>
+  <div class="adv-legend-items">
+    {{#each legendItems}}
+      <button type="button" class="adv-legend-chip {{#if active}}active{{/if}}" data-action="selectLinkType" data-type="{{key}}" style="--adv-chip-color: {{color}}">
+        <span class="adv-legend-line adv-dash-{{dash}}"></span>
+        <span>{{label}}</span>
+      </button>
+    {{/each}}
+  </div>
+  {{#if canEdit}}
+    <p class="adv-legend-hint">{{localize "ALEM_DO_VEU.Hints.BoardUsage"}}</p>
+  {{/if}}
+</aside>

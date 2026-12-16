@@ -9,6 +9,11 @@
     "DefaultGroupBoardName": "Investigation Board",
     "DefaultPersonalBoardName": "{user}'s Board",
     "DefaultBackstageBoardName": "Backstage (Hidden)",
+    "Common": {
+      "Save": "Save",
+      "Edit": "Edit",
+      "Delete": "Delete"
+    },
     "Controls": {
       "OpenBoard": "Open Beyond the Veil (Investigation Board)"
     },
@@ -25,18 +30,60 @@
       "cork": "Noir corkboard",
       "kult": "KULT — Beyond the Veil"
     },
+    "Dash": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "dotted": "Dotted"
+    },
     "Legend": {
       "confirmed": "Confirmed",
       "suspicion": "Suspicion",
       "contradiction": "Contradiction"
     },
+    "LegendPanel": {
+      "Title": "Strings",
+      "Edit": "Customize legend"
+    },
+    "Hints": {
+      "PinDrag": "Drag onto another card to connect a string",
+      "BoardUsage": "Drag from one pin to another to tie strings · Drop documents from the sidebar"
+    },
     "Toolbar": {
+      "AddPolaroid": "Polaroid",
+      "AddPolaroidTooltip": "Add a new polaroid to the board",
+      "ToggleTheme": "Toggle theme (Noir corkboard / KULT)",
       "NodesTooltip": "Cards on board",
       "LinksTooltip": "Connected strings",
       "ZoomIn": "Zoom in",
       "ZoomOut": "Zoom out",
       "ResetZoom": "Reset zoom (100%)",
       "Fit": "Fit to board"
+    },
+    "NodeEditor": {
+      "CreateTitle": "New Polaroid",
+      "EditTitle": "Edit Polaroid",
+      "Image": "Image",
+      "Caption": "Caption",
+      "CaptionPlaceholder": "Who, where, or what was found...",
+      "PinColor": "Pushpin",
+      "Rotation": "Tilt",
+      "OpenDocument": "Open linked document",
+      "Unlink": "Unlink document",
+      "Untitled": "Untitled"
+    },
+    "LinkEditor": {
+      "Title": "Edit String",
+      "Type": "Meaning",
+      "Label": "String label",
+      "LabelPlaceholder": "Optional (e.g. seen together at 11pm)"
+    },
+    "LegendEditor": {
+      "Title": "String Legend",
+      "Color": "Color",
+      "LabelPlaceholder": "String type label",
+      "Dash": "Style",
+      "AddType": "Add type",
+      "NewLabel": "New connection"
     },
     "Board": {
       "FIELDS": {
@@ -56,6 +103,7 @@
     },
     "Notify": {
       "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
+      "ReadOnlyBoard": "You have read-only access to this board.",
       "DocumentNotFound": "The document linked to this card no longer exists.",
       "NoPermission": "You do not have permission to open the document linked to this card."
     }
