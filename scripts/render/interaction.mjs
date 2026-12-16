@@ -10,7 +10,7 @@
  * (BoardApp na janela ou projeção na cena) decida como salvar.
  */
 import { roundCoord } from "../data/board-ops.mjs";
-import { screenToWorld } from "./viewport.mjs";
+import { screenToWorld, stageScaleOf } from "./viewport.mjs";
 
 const DRAG_THRESHOLD = 3;
 
@@ -34,9 +34,16 @@ export class BoardInteraction {
     this.renderer.dispatchEvent(new CustomEvent(name, { detail }));
   }
 
+  #stageScale() {
+    const s = this.stage;
+    return stageScaleOf(s.getBoundingClientRect(), s.clientWidth, s.clientHeight);
+  }
+
   #clientToWorld(clientX, clientY) {
-    const rect = this.stage.getBoundingClientRect();
-    return screenToWorld(this.renderer.view, clientX - rect.left, clientY - rect.top);
+    const s = this.stage;
+    const rect = s.getBoundingClientRect();
+    const scale = stageScaleOf(rect, s.clientWidth, s.clientHeight);
+    return screenToWorld(this.renderer.view, (clientX - rect.left) / scale.x, (clientY - rect.top) / scale.y);
   }
 
   #bind() {
@@ -139,8 +146,9 @@ export class BoardInteraction {
           cardDrag.el.classList.add("adv-dragging");
         }
         const zoom = this.renderer.view.zoom;
-        cardDrag.cx = roundCoord(cardDrag.nx + dx / zoom);
-        cardDrag.cy = roundCoord(cardDrag.ny + dy / zoom);
+        const scale = this.#stageScale();
+        cardDrag.cx = roundCoord(cardDrag.nx + dx / (zoom * scale.x));
+        cardDrag.cy = roundCoord(cardDrag.ny + dy / (zoom * scale.y));
         this.renderer.setNodePosition(cardDrag.id, cardDrag.cx, cardDrag.cy);
         return;
       }

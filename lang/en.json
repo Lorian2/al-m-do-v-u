@@ -103,7 +103,28 @@
       "AutoAcceptSuggestions": {
         "Name": "Auto-accept suggestions",
         "Hint": "When enabled, polaroids suggested by Observer players are added directly without prompting the GM."
+      },
+      "ShowSceneProjections": {
+        "Name": "Show board projections on scenes",
+        "Hint": "Displays boards projected onto the active scene (per-client preference)."
       }
+    },
+    "Scene": {
+      "ControlTitle": "Beyond the Veil (Scene Boards)",
+      "ToolInteract": "Interact with projected scene boards",
+      "ToolProject": "Project a board onto this scene",
+      "ToolToggleVisible": "Show/hide projected boards",
+      "OpenWindow": "Open board in window",
+      "ProjectTitle": "Project Board onto Scene",
+      "ProjectConfirm": "Project onto scene",
+      "ProjectCurrentTooltip": "Project this board onto the active scene",
+      "DialogBoard": "Board",
+      "DialogWidth": "Width (scene px)",
+      "DialogHeight": "Height (scene px)",
+      "DialogOpacity": "Opacity (when on another layer)",
+      "FitFrame": "Fit cards to frame",
+      "RemoveProjection": "Remove projection from scene",
+      "ResizeHandle": "Drag to resize"
     },
     "NodeEditor": {
       "CreateTitle": "New Polaroid",
@@ -151,6 +172,7 @@
     },
     "Notify": {
       "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
+      "NoActiveScene": "No active scene available to project the board onto.",
       "ReadOnlyBoard": "You have read-only access to this board.",
       "GMOnly": "Only the GM can perform this action.",
       "RevealEndpointsFirst": "Reveal both connected cards before revealing this string.",

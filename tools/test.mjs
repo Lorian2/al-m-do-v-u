@@ -15,9 +15,14 @@ import {
   findExistingLink, mergeBoardView, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
 } from "../scripts/data/board-ops.mjs";
 import {
-  ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld, wheelFactor, worldToScreen, zoomAt
+  ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld,
+  stageScaleOf, wheelFactor, worldToScreen, zoomAt
 } from "../scripts/render/viewport.mjs";
 import { dashArray, pinPoint, stringMidpoint, stringPath } from "../scripts/render/strings.mjs";
+import {
+  clampOpacity, computeFrameBoardView, defaultProjectionRect,
+  MIN_PROJECTION_SIZE, normalizeProjection, worldTransformToCss
+} from "../scripts/scene/projection-math.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -233,4 +238,33 @@ test("board-ops: mergeBoardView mescla bastidores com hidden=true e respeita sho
   assert.equal("h1" in playerPreview.nodes, false);
   assert.equal("hl1" in playerPreview.links, false);
   assert.equal(playerPreview.hiddenNodeCount, 1);
+});
+
+test("viewport: stageScaleOf mede a escala CSS externa do palco", () => {
+  assert.deepEqual(stageScaleOf({ width: 600, height: 400 }, 1200, 800), { x: 0.5, y: 0.5 });
+  assert.deepEqual(stageScaleOf({ width: 1000, height: 700 }, 1000, 700), { x: 1, y: 1 });
+  assert.deepEqual(stageScaleOf({ width: 0, height: 0 }, 0, 0), { x: 1, y: 1 });
+});
+
+test("projection-math: normalização, matriz CSS, retângulo padrão e enquadramento", () => {
+  assert.equal(clampOpacity(0.05), 0.25);
+  assert.equal(clampOpacity(2), 1);
+  assert.equal(clampOpacity(Number.NaN), 0.96);
+
+  const norm = normalizeProjection({ boardUuid: "JournalEntry.a.JournalEntryPage.b", x: 10.4, y: -20.6, width: 100, height: 100, opacity: 0.8 });
+  assert.equal(norm.width, MIN_PROJECTION_SIZE.width);
+  assert.equal(norm.height, MIN_PROJECTION_SIZE.height);
+  assert.equal(norm.x, 10);
+  assert.equal(norm.y, -21);
+  assert.equal(norm.opacity, 0.8);
+
+  assert.equal(worldTransformToCss({ a: 0.75, b: 0, c: 0, d: 0.75, tx: 120.256, ty: -40 }), "matrix(0.75, 0, 0, 0.75, 120.26, -40)");
+  assert.equal(worldTransformToCss(null), "matrix(1, 0, 0, 1, 0, 0)");
+
+  const rect = defaultProjectionRect({ x: 0, y: 0, width: 2400, height: 1600 }, { x: 1000, y: 700 }, { width: 800, height: 600 });
+  assert.deepEqual(rect, { x: 600, y: 400, width: 800, height: 600 });
+
+  const fit = computeFrameBoardView([{ x: 0, y: 0 }, { x: 400, y: 200 }], 1200, 800);
+  assert.ok(fit.viewZoom > 0 && fit.viewZoom <= 1);
+  assert.ok(Number.isFinite(fit.viewX) && Number.isFinite(fit.viewY));
 });

@@ -1,6 +1,6 @@
 /**
  * Ponto de entrada do módulo "Além do Véu" (alem-do-veu).
- * Registra modelo de dados, ficha, configurações, queries, botão de cena e API pública.
+ * Registra modelo de dados, ficha, camada de cena, configurações, queries e API pública.
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
 import { BoardData } from "./data/board-model.mjs";
@@ -11,6 +11,9 @@ import { LegendEditor } from "./apps/legend-editor.mjs";
 import { LinkEditor } from "./apps/link-editor.mjs";
 import { NodeEditor } from "./apps/node-editor.mjs";
 import { registerQueries, requestCreatePersonalBoard, requestSuggestPolaroid } from "./net/queries.mjs";
+import { BoardSceneLayer, projectBoardOnScene, promptProjectBoard } from "./scene/layer.mjs";
+import { sceneOverlay } from "./scene/projection-overlay.mjs";
+import * as projectionStore from "./scene/projection-store.mjs";
 import { registerSettings } from "./settings.mjs";
 import { createBoard, findDefaultBoard, listBoards } from "./util.mjs";
 
@@ -41,20 +44,33 @@ Hooks.once("init", () => {
     label: "ALEM_DO_VEU.Sheet.Label"
   });
 
-  registerSettings();
+  CONFIG.Canvas.layers.alemDoVeu = {
+    layerClass: BoardSceneLayer,
+    group: "interface"
+  };
+
+  registerSettings({
+    onShowProjectionsChange: visible => sceneOverlay.setVisible(visible)
+  });
   registerQueries();
 
-  // API pública do módulo (ponto de extensão para adaptadores de sistema e macros).
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
     mod.api = {
       BoardApp,
       BoardData,
+      BoardSceneLayer,
       NodeEditor,
       LinkEditor,
       LegendEditor,
       store,
       queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
+      scene: {
+        overlay: sceneOverlay,
+        projectBoardOnScene,
+        promptProjectBoard,
+        ...projectionStore
+      },
       openBoard,
       listBoards,
       findDefaultBoard,
@@ -63,17 +79,31 @@ Hooks.once("init", () => {
   }
 });
 
-// Botão nos controles de cena (aba de Notas / Diário) para abrir o quadro rapidamente.
-Hooks.on("getSceneControlButtons", controls => {
-  const target = controls.notes ?? controls.tokens;
-  if (!target?.tools) return;
-  target.tools.alemDoVeu = {
-    name: "alemDoVeu",
-    title: "ALEM_DO_VEU.Controls.OpenBoard",
-    icon: "fa-solid fa-thumbtack",
-    order: Object.keys(target.tools).length,
-    button: true,
-    visible: true,
-    onChange: () => { openBoard(); }
-  };
+// Sincronização das projeções editáveis na cena
+Hooks.on("canvasReady", () => {
+  sceneOverlay.setVisible(game.settings.get(MODULE_ID, "showSceneProjections"));
+  sceneOverlay.syncScene(canvas.scene);
+});
+
+Hooks.on("canvasPan", () => {
+  sceneOverlay.syncTransform();
+});
+
+Hooks.on("updateScene", (scene, diff) => {
+  if (scene !== sceneOverlay.scene && scene !== canvas?.scene) return;
+  if (diff?.flags?.[MODULE_ID] || "flags" in (diff ?? {})) {
+    sceneOverlay.syncScene(scene);
+  }
+});
+
+Hooks.on("updateJournalEntryPage", page => {
+  sceneOverlay.syncBoardPage(page);
+});
+
+Hooks.on("deleteJournalEntryPage", () => {
+  if (sceneOverlay.scene) sceneOverlay.syncScene(sceneOverlay.scene);
+});
+
+Hooks.on("deleteJournalEntry", () => {
+  if (sceneOverlay.scene) sceneOverlay.syncScene(sceneOverlay.scene);
 });

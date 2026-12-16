@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-16
+
+### Fase 3 — Projeção Editável na Cena
+- Camada de interação própria `BoardSceneLayer` (`InteractionLayer`) registrada em `CONFIG.Canvas.layers.alemDoVeu`, com grupo de controles na barra esquerda (`Interagir`, `Projetar quadro`, `Mostrar/ocultar projeções` e `Abrir em janela`).
+- Sobreposição DOM sincronizada com `canvas.stage.worldTransform` (`ProjectionOverlay`): usa o mesmo `BoardRenderer` + `BoardInteraction` da janela (com conversão de escala CSS para manter arrasto, fios e drop precisos em qualquer zoom da cena).
+- Projeções salvas em `scene.flags["alem-do-veu"].projections` (com exclusão via `ForcedDeletion`), com suporte a mover e redimensionar a moldura na cena, enquadramento automático, encaminhamento de zoom/pan para a câmera do Foundry e atalho "Projetar nesta cena" direto na barra do `BoardApp`.
+- Configuração de cliente `showSceneProjections` para cada jogador ocultar ou exibir projeções na cena quando preferir.
+
 ## [0.3.0] - 2026-12-16
 
 ### Fase 2 — Mesa (Grupo, Pessoais, Bastidores e Sugestões)

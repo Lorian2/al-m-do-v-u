@@ -6,11 +6,13 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     hasModel: !!CONFIG.JournalEntryPage.dataModels["alem-do-veu.board"],
     hasApi: !!game.modules.get("alem-do-veu")?.api?.openBoard,
     hasStore: !!game.modules.get("alem-do-veu")?.api?.store?.revealNode,
+    hasLayer: !!CONFIG.Canvas.layers.alemDoVeu?.layerClass,
+    hasSceneApi: !!game.modules.get("alem-do-veu")?.api?.scene?.projectBoardOnScene,
     hasQueries: !!CONFIG.queries["alem-do-veu.suggestPolaroid"] && !!CONFIG.queries["alem-do-veu.createPersonalBoard"],
     typeLabel: game.i18n.localize("TYPES.JournalEntryPage.alem-do-veu.board")
   }));
-  conferir("dataModel registrado", reg.hasModel, reg);
-  conferir("API pública, store e queries registrados", reg.hasApi && reg.hasStore && reg.hasQueries, reg);
+  conferir("dataModel e camada de cena registrados", reg.hasModel && reg.hasLayer, reg);
+  conferir("API pública, store, scene e queries registrados", reg.hasApi && reg.hasStore && reg.hasSceneApi && reg.hasQueries, reg);
   conferir("nome do tipo de página traduzido", reg.typeLabel === "Quadro de Investigação", reg.typeLabel);
 
   /* ---------- Fluxo do Jogador (Observador) ---------- */
@@ -35,16 +37,29 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       const suggestEd = [...foundry.applications.instances.values()].find(a => a.id?.includes("-suggest"));
       const suggestSubmitOk = !!suggestEd?.element?.querySelector('button[type="submit"] .fa-paper-plane');
       await suggestEd?.close();
+
+      // Projeção na cena (Fase 3): sincroniza cena com projeção pré-semeada e verifica isolamento de segredo + toggle de visibilidade
+      const scene = game.scenes.active;
+      api.scene.overlay.syncScene(scene);
+      const overlay = document.getElementById("adv-scene-overlay");
+      const projCards = overlay?.querySelectorAll(".adv-projection-frame .adv-node").length ?? 0;
+      const projLeaked = overlay?.innerText?.includes("Segredo do Culto") ?? false;
+      await game.settings.set("alem-do-veu", "showSceneProjections", false);
+      const hiddenBySetting = overlay?.classList.contains("adv-scene-hidden") ?? false;
+      await game.settings.set("alem-do-veu", "showSceneProjections", true);
+
       return {
         boardCount: boards.length,
         hasSuggestBtn, hasAddBtn, hasBackstageBtn, hasCreateBoardBtn,
-        leakedSecret, visibleCards, suggestSubmitOk
+        leakedSecret, visibleCards, suggestSubmitOk,
+        projCards, projLeaked, hiddenBySetting
       };
     });
     conferir("jogador vê apenas o quadro público (sem bastidores)", pInfo.boardCount === 1 && pInfo.visibleCards === 1, pInfo);
     conferir("segredo dos bastidores não vaza para o jogador", !pInfo.leakedSecret, pInfo);
     conferir("jogador Observador vê botão Sugerir e sem controles de Mestre/Edição", pInfo.hasSuggestBtn && !pInfo.hasAddBtn && !pInfo.hasBackstageBtn && pInfo.hasCreateBoardBtn, pInfo);
     conferir("NodeEditor abre em modo sugestão para Observador", pInfo.suggestSubmitOk, pInfo);
+    conferir("projeção na cena exibe só pista pública e respeita showSceneProjections", pInfo.projCards === 1 && !pInfo.projLeaked && pInfo.hiddenBySetting, pInfo);
     return;
   }
 
@@ -171,11 +186,42 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       nodesDroppedByOne: page.system.nodeCount === countBeforeDelete - 1
     };
 
+    // 8. Projeção editável na cena (Fase 3)
+    const controls = api.BoardSceneLayer.prepareSceneControls();
+    const activeScene = game.scenes.active;
+    const projected = await api.scene.projectBoardOnScene(activeScene, page.uuid, { width: 1000, height: 700, opacity: 0.9 });
+    api.scene.overlay.syncScene(activeScene);
+    api.scene.overlay.syncTransform({ a: 0.75, b: 0, c: 0, d: 0.75, tx: 100, ty: 50 });
+    api.scene.overlay.setInteractive(true);
+    const overlayEl = document.getElementById("adv-scene-overlay");
+    const frameEl = overlayEl?.querySelector(`[data-projection-id="${projected?.id}"]`);
+    const worldTransform = overlayEl?.querySelector(".adv-scene-world")?.style.transform ?? "";
+    const projCardsBefore = frameEl?.querySelectorAll(".adv-node").length ?? 0;
+
+    // Atualiza posição da projeção + adiciona polaroid no quadro -> projeção sincroniza ao vivo
+    await api.scene.updateProjection(activeScene, projected.id, { x: 250, y: 180 });
+    await store.addPolaroid(page, { x: 220, y: 260, caption: "Pista na Cena" });
+    await new Promise(r => setTimeout(r, 150));
+    const projCardsAfter = frameEl?.querySelectorAll(".adv-node").length ?? 0;
+
+    // Remove projeção da cena com ForcedDeletion
+    await api.scene.removeProjection(activeScene, projected.id);
+    api.scene.overlay.syncScene(activeScene);
+    const projRemoved = !document.querySelector(`[data-projection-id="${projected?.id}"]`) && api.scene.listProjections(activeScene).length === 0;
+
+    const sceneProjectionOk = {
+      controlsOk: controls?.name === "alemDoVeu" && !!controls.tools?.interact && !!controls.tools?.project && !!controls.tools?.openWindow,
+      mounted: !!frameEl && overlayEl.classList.contains("adv-scene-interactive"),
+      transformSynced: worldTransform === "matrix(0.75, 0, 0, 0.75, 100, 50)",
+      liveSyncedCard: projCardsAfter === projCardsBefore + 1,
+      removed: projRemoved
+    };
+
     return {
       initialNodes, initialLinks, linkLabelText, l1DupUpdated: l1Dup?.updated === true,
       zoom0, zoom1, movedPos, themeApplied,
       backstageIsolation, playerPreviewHides, revealedNodeOk, revealedLinkOk, hiddenAgainOk,
-      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete
+      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk
     };
   });
   await dormir(100);
@@ -191,4 +237,5 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
   if (info.hasActor) conferir("drop de Ator do sistema cria polaroid ligada", info.droppedLinked, info);
   conferir("editores renderizam com controles de visibilidade do Mestre", info.editorsOk.node && info.editorsOk.link && info.editorsOk.legend, info.editorsOk);
   conferir("saveLegend e deleteNode aplicam ForcedDeletion", JSON.stringify(info.legendKeys) === JSON.stringify(["confirmed", "oculto"]) && Object.values(info.afterDelete).every(Boolean), { legendKeys: info.legendKeys, afterDelete: info.afterDelete });
+  conferir("projeção editável na cena monta, acompanha transform, sincroniza e remove", Object.values(info.sceneProjectionOk).every(Boolean), info.sceneProjectionOk);
 }

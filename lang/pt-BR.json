@@ -103,7 +103,28 @@
       "AutoAcceptSuggestions": {
         "Name": "Aceitar sugestões automaticamente",
         "Hint": "Quando ativado, polaroids sugeridas por jogadores Observadores entram direto no quadro sem caixa de confirmação para o Mestre."
+      },
+      "ShowSceneProjections": {
+        "Name": "Mostrar projeções de quadros nas cenas",
+        "Hint": "Exibe os quadros projetados sobre a cena atual (preferência individual de cada cliente)."
       }
+    },
+    "Scene": {
+      "ControlTitle": "Além do Véu (Quadros na Cena)",
+      "ToolInteract": "Interagir com quadros projetados na cena",
+      "ToolProject": "Projetar um quadro nesta cena",
+      "ToolToggleVisible": "Mostrar/ocultar quadros projetados",
+      "OpenWindow": "Abrir quadro em janela",
+      "ProjectTitle": "Projetar Quadro na Cena",
+      "ProjectConfirm": "Projetar na cena",
+      "ProjectCurrentTooltip": "Projetar este quadro na cena atual",
+      "DialogBoard": "Quadro",
+      "DialogWidth": "Largura (px da cena)",
+      "DialogHeight": "Altura (px da cena)",
+      "DialogOpacity": "Opacidade (quando em outra camada)",
+      "FitFrame": "Enquadrar cartões na moldura",
+      "RemoveProjection": "Remover projeção desta cena",
+      "ResizeHandle": "Arraste para redimensionar"
     },
     "NodeEditor": {
       "CreateTitle": "Nova Polaroid",
@@ -151,6 +172,7 @@
     },
     "Notify": {
       "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
+      "NoActiveScene": "Nenhuma cena ativa para projetar o quadro.",
       "ReadOnlyBoard": "Você só tem permissão de leitura neste quadro.",
       "GMOnly": "Apenas o Mestre pode realizar esta ação.",
       "RevealEndpointsFirst": "Revele os dois cartões ligados antes de revelar este fio.",

@@ -71,3 +71,13 @@ export function fitView(bounds, width, height, { padding = 60, maxZoom = 1 } = {
 export function isView(v) {
   return !!v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.zoom) && v.zoom > 0;
 }
+
+/**
+ * Escala CSS externa aplicada sobre o palco (1 numa janela comum; igual ao zoom da cena quando projetado).
+ * Necessária para converter pixels de tela em pixels locais do palco durante arrasto e drop.
+ */
+export function stageScaleOf(rect, clientWidth, clientHeight) {
+  const x = (clientWidth > 0 && rect?.width > 0) ? rect.width / clientWidth : 1;
+  const y = (clientHeight > 0 && rect?.height > 0) ? rect.height / clientHeight : 1;
+  return { x, y };
+}

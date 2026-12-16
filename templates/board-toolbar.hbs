@@ -21,6 +21,11 @@
       <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
         <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
       </button>
+      {{#if canProjectScene}}
+        <button type="button" class="adv-btn" data-action="projectScene" data-tooltip="{{localize 'ALEM_DO_VEU.Scene.ProjectCurrentTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Scene.ProjectCurrentTooltip'}}">
+          <i class="fa-solid fa-display"></i>
+        </button>
+      {{/if}}
       {{#if hasSelection}}
         <span class="adv-sep"></span>
         <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Edit'}}">

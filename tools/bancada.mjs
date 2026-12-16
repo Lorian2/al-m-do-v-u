@@ -117,7 +117,24 @@ const mundo = {
   systemUpdate: null, coreUpdate: {}, activeUsers: [uid[usuario]], packageWarnings: {}, serverTime: 0, documentTypes: {},
   settings: [],
   users: Object.entries(TIPOS).map(([n, role]) => ({ _id: uid[n], name: n, role, color: "#cc2929", character: null, pronouns: "", hotbar: {}, permissions: {}, flags: {} })),
-  actors: primeiroAtor ? [primeiroAtor] : [], items: [], messages: [], scenes: [], journal: diariosIniciais, folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: []
+  actors: primeiroAtor ? [primeiroAtor] : [], items: [], messages: [], journal: diariosIniciais, folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: [],
+  scenes: [{
+    _id: "cenacenacenacena", name: "Cena dos Ermos", active: true, navigation: true,
+    width: 2400, height: 1600, padding: 0, environment: { darknessLevel: 0 },
+    grid: { type: 1, size: 100 }, levels: [{ _id: "defaultLevel0000", name: "Chão" }],
+    tokens: [], walls: [], lights: [], regions: [], drawings: [], notes: [], sounds: [], tiles: [],
+    ownership: { default: 2 },
+    flags: usuario === "jogador" ? {
+      "alem-do-veu": {
+        projections: {
+          projdemo01: {
+            boardUuid: "JournalEntry.journaladvdemo01.JournalEntryPage.pageadvpublic001",
+            x: 300, y: 200, width: 900, height: 600, opacity: 0.95, viewX: 450, viewY: 300, viewZoom: 1
+          }
+        }
+      }
+    } : {}
+  }]
 };
 
 const corpo = fs.readFileSync(path.join(cache, "templates/views/game.hbs"), "utf8");

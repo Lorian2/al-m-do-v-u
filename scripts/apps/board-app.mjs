@@ -10,6 +10,7 @@ import {
   hideNode, moveNode, revealAllBackstage, revealNode, setTheme
 } from "../data/board-store.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
+import { promptProjectBoard } from "../scene/layer.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
 import { isView } from "../render/viewport.mjs";
@@ -36,6 +37,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleHiddenMode: BoardApp.#onToggleHiddenMode,
       toggleBackstageVisible: BoardApp.#onToggleBackstageVisible,
       revealAll: BoardApp.#onRevealAll,
+      projectScene: BoardApp.#onProjectScene,
       toggleTheme: BoardApp.#onToggleTheme,
       editSelected: BoardApp.#onEditSelected,
       deleteSelected: BoardApp.#onDeleteSelected,
@@ -134,6 +136,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canSuggest: !canEdit,
       canCreateBoard,
       canUseBackstage: this.canUseBackstage,
+      canProjectScene: game.user.isGM && !!canvas?.scene && this.page.system.scope !== "backstage",
       hiddenMode: this.hiddenMode,
       showBackstage: this.showBackstage,
       hiddenTotal: merged.hiddenNodeCount + merged.hiddenLinkCount,
@@ -470,6 +473,11 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onToggleTheme() {
     if (!this.page.isOwner) return;
     await setTheme(this.page, this.page.system.theme === "kult" ? "cork" : "kult");
+  }
+
+  static async #onProjectScene() {
+    if (!game.user.isGM || !canvas?.scene) return;
+    await promptProjectBoard(canvas.scene, this.page);
   }
 
   static #onEditSelected() {
