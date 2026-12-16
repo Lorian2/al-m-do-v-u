@@ -38,7 +38,9 @@
     "Legend": {
       "confirmed": "Confirmado",
       "suspicion": "Suspeita",
-      "contradiction": "Contradição"
+      "contradiction": "Contradição",
+      "illusion": "Ilusão / Oculto",
+      "pact": "Pacto / Vínculo"
     },
     "LegendPanel": {
       "Title": "Fios",
@@ -83,7 +85,27 @@
       "Name": "Nome do quadro",
       "NamePlaceholder": "Ex.: O Caso da Rua das Cinzas",
       "Owner": "Dono (se pessoal)",
+      "Template": "Modelo inicial",
+      "TemplateBlank": "Quadro em branco",
+      "TemplateSample": "Exemplo pronto (Caso da Rua das Cinzas)",
+      "UseSystemLegend": "Usar legenda recomendada do sistema (KULT)",
       "Confirm": "Criar quadro"
+    },
+    "Adapter": {
+      "K4lt": {
+        "Occupation": "Ocupação",
+        "Archetype": "Arquétipo",
+        "Stability": "Estabilidade",
+        "DarkSecret": "Segredo Obscuro",
+        "DramaticHook": "Gancho Dramático",
+        "Relationships": "Relacionamentos",
+        "Conditions": "Condições",
+        "ItemType": "Tipo",
+        "Summary": "Resumo",
+        "Strength": "Vínculo",
+        "Status": "Estado",
+        "Attribute": "Atributo"
+      }
     },
     "Backstage": {
       "AutoName": "{board} — Bastidores",

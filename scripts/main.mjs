@@ -3,8 +3,14 @@
  * Registra modelo de dados, ficha, camada de cena, configurações, queries e API pública.
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
+import { k4ltAdapter } from "./adapters/k4lt.mjs";
+import {
+  buildCardFromDocument, getAdapter, getDocumentCardMeta, getSystemBoardDefaults,
+  listAdapters, registerAdapter, unregisterAdapter
+} from "./adapters/registry.mjs";
 import { BoardData } from "./data/board-model.mjs";
 import * as store from "./data/board-store.mjs";
+import { buildSampleBoardData, createSampleBoard } from "./data/starter-board.mjs";
 import { BoardApp } from "./apps/board-app.mjs";
 import { BoardSheet } from "./apps/board-sheet.mjs";
 import { LegendEditor } from "./apps/legend-editor.mjs";
@@ -56,6 +62,7 @@ Hooks.once("init", () => {
     onShowProjectionsChange: visible => sceneOverlay.setVisible(visible)
   });
   registerQueries();
+  registerAdapter("k4lt", k4ltAdapter);
 
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
@@ -71,6 +78,15 @@ Hooks.once("init", () => {
       sound,
       exportBoardToPng,
       renderBoardToCanvas,
+      registerAdapter,
+      unregisterAdapter,
+      getAdapter,
+      listAdapters,
+      buildCardFromDocument,
+      getDocumentCardMeta,
+      getSystemBoardDefaults,
+      buildSampleBoardData,
+      createSampleBoard,
       queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
       scene: {
         overlay: sceneOverlay,
@@ -89,6 +105,7 @@ Hooks.once("init", () => {
 // Sincronização das projeções editáveis na cena e canal de socket
 Hooks.once("ready", () => {
   boardSocket.register();
+  Hooks.callAll(`${MODULE_ID}.ready`, game.modules.get(MODULE_ID)?.api);
 });
 
 Hooks.on("canvasReady", () => {

@@ -291,11 +291,47 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       batchDeleted
     };
 
+    // 11. Fase 6: API de adaptadores, adaptador k4lt e quadro de exemplo pronto
+    const activeAdapter = api.getAdapter();
+    const expectedAdapterId = game.system.id === "k4lt" ? "k4lt" : "generic";
+    let actorMetaRendered = true;
+    let k4ltItemDropOk = true;
+    if (game.system.id === "k4lt" && actor) {
+      const linkedEntry = Object.entries(page.system.nodes).find(([, n]) => n.uuid === actor.uuid);
+      if (linkedEntry) {
+        const [linkedId, linkedNode] = linkedEntry;
+        const metaEd = api.NodeEditor.open(page, { nodeId: linkedId });
+        await new Promise(r => setTimeout(r, 250));
+        const metaItems = metaEd.element?.querySelectorAll(".adv-linked-meta-item").length ?? 0;
+        actorMetaRendered = metaItems >= 1 && String(linkedNode.pin).toLowerCase() === "#d49b2a";
+        await metaEd.close();
+      } else {
+        actorMetaRendered = false;
+      }
+      const dsItem = actor.items?.find(i => i.type === "darksecret") ?? null;
+      if (dsItem) {
+        const dsCard = api.buildCardFromDocument(dsItem);
+        k4ltItemDropOk = dsCard?.kind === "clipping" && dsCard.body.length > 0;
+      }
+    }
+
+    const sampleBoard = await api.createSampleBoard({ scope: "group", theme: "kult" });
+    const sampleBs = store.getBackstagePage(sampleBoard);
+    const sampleKinds = new Set(Object.values(sampleBoard.system.nodes).map(n => n.kind));
+    const phase6Ok = {
+      adapterActive: activeAdapter?.id === expectedAdapterId,
+      k4ltRegistered: api.listAdapters().includes("k4lt"),
+      actorMetaRendered,
+      k4ltItemDropOk,
+      sampleBoardCreated: sampleKinds.size === 4 && sampleBoard.system.linkCount >= 4,
+      sampleBackstageIsolated: !!sampleBs && sampleBs.ownership.default === 0 && sampleBs.system.nodeCount >= 1
+    };
+
     return {
       initialNodes, initialLinks, linkLabelText, l1DupUpdated: l1Dup?.updated === true,
       zoom0, zoom1, movedPos, themeApplied,
       backstageIsolation, playerPreviewHides, revealedNodeOk, revealedLinkOk, hiddenAgainOk,
-      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk, presenceOk, v11Ok
+      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk, presenceOk, v11Ok, phase6Ok
     };
   });
   await dormir(100);
@@ -314,4 +350,5 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
   conferir("projeção editável na cena monta, acompanha transform, sincroniza e remove", Object.values(info.sceneProjectionOk).every(Boolean), info.sceneProjectionOk);
   conferir("presença ao vivo (cursor, ping, hold e animação de revelação)", Object.values(info.presenceOk).every(Boolean), info.presenceOk);
   conferir("v1.1: post-it, recorte, pergunta, seleção múltipla, busca, foco e PNG", Object.values(info.v11Ok).every(Boolean), info.v11Ok);
+  conferir("Fase 6: adaptador do sistema, metadados k4lt e quadro de exemplo com bastidores", Object.values(info.phase6Ok).every(Boolean), info.phase6Ok);
 }

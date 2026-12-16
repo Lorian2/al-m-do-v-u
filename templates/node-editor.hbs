@@ -78,18 +78,30 @@
   <input type="hidden" name="uuid" value="{{uuid}}">
   {{#if uuid}}
   <div class="adv-linked-box">
-    <span class="adv-linked-info">
-      <i class="fa-solid fa-link"></i>
-      <span>{{linkedName}}</span>
-    </span>
-    <div class="adv-linked-actions">
-      <button type="button" class="adv-btn" data-action="openLinked" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.OpenDocument'}}">
-        <i class="fa-solid fa-up-right-from-square"></i>
-      </button>
-      <button type="button" class="adv-btn" data-action="unlink" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.Unlink'}}">
-        <i class="fa-solid fa-link-slash"></i>
-      </button>
+    <div class="adv-linked-row">
+      <span class="adv-linked-info">
+        <i class="fa-solid fa-link"></i>
+        <span>{{linkedName}}</span>
+      </span>
+      <div class="adv-linked-actions">
+        <button type="button" class="adv-btn" data-action="openLinked" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.OpenDocument'}}">
+          <i class="fa-solid fa-up-right-from-square"></i>
+        </button>
+        <button type="button" class="adv-btn" data-action="unlink" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.Unlink'}}">
+          <i class="fa-solid fa-link-slash"></i>
+        </button>
+      </div>
     </div>
+    {{#if linkedMeta.length}}
+      <dl class="adv-linked-meta">
+        {{#each linkedMeta}}
+          <div class="adv-linked-meta-item">
+            <dt>{{label}}</dt>
+            <dd>{{value}}</dd>
+          </div>
+        {{/each}}
+      </dl>
+    {{/if}}
   </div>
   {{/if}}
 

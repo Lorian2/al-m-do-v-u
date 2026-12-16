@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0] - 2026-12-16
+
+### Fase 6 — Extensões, Adaptador KULT (`k4lt`) e Quadro de Exemplo
+- **API pública de adaptadores por sistema:** `api.registerAdapter(systemId, adapter)`, `api.unregisterAdapter`, `api.getAdapter`, `api.listAdapters`, `api.buildCardFromDocument`, `api.getDocumentCardMeta` e hook `alem-do-veu.ready` para extensões de terceiros — mantendo o núcleo 100% agnóstico de sistema.
+- **Adaptador leve para KULT: Divindade Perdida (`k4lt`):**
+  - Arrastar um Ator (`pc`/`npc`) cria Polaroid com alfinete temático (latão para PJ, carmesim para PNJ) sem vazar Segredos Obscuros em cartões públicos.
+  - Arrastar Itens narrativos (`darksecret`, `dramatichook`, `relationship`, `disadvantage`) escolhe automaticamente o tipo de cartão natural (Recorte, Hipótese ou Post-it) com resumo em texto puro.
+  - O `NodeEditor` exibe metadados do personagem/item vinculado (Ocupação/Arquétipo, Estabilidade, e — apenas para o Dono ou Mestre — Segredos Obscuros, Ganchos Dramáticos, Relacionamentos e Condições).
+  - Legenda KULT pré-configurada (`Confirmado`, `Suspeita`, `Contradição`, `Ilusão / Oculto`, `Pacto / Vínculo`) opcional na criação de novos quadros.
+- **Quadro de exemplo pronto ("O Caso da Rua das Cinzas"):** criável em 1 clique no diálogo **Novo Quadro** ou por `api.createSampleBoard()`, bilíngue (`pt-BR` / `en`), demonstrando os 4 tipos de cartão, fios com rótulos e uma pista secreta nos bastidores do Mestre.
+
 ## [0.6.0] - 2026-12-16
 
 ### Fase 5 — v1.1 (Novos Cartões, Seleção Múltipla, Busca, Foco e Exportar PNG)

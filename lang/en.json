@@ -38,7 +38,9 @@
     "Legend": {
       "confirmed": "Confirmed",
       "suspicion": "Suspicion",
-      "contradiction": "Contradiction"
+      "contradiction": "Contradiction",
+      "illusion": "Illusion / Occult",
+      "pact": "Pact / Bond"
     },
     "LegendPanel": {
       "Title": "Strings",
@@ -83,7 +85,27 @@
       "Name": "Board name",
       "NamePlaceholder": "e.g. The Ash Street Case",
       "Owner": "Owner (if personal)",
+      "Template": "Starting template",
+      "TemplateBlank": "Blank board",
+      "TemplateSample": "Starter case (The Ash Street Case)",
+      "UseSystemLegend": "Use recommended system legend (KULT)",
       "Confirm": "Create board"
+    },
+    "Adapter": {
+      "K4lt": {
+        "Occupation": "Occupation",
+        "Archetype": "Archetype",
+        "Stability": "Stability",
+        "DarkSecret": "Dark Secret",
+        "DramaticHook": "Dramatic Hook",
+        "Relationships": "Relationships",
+        "Conditions": "Conditions",
+        "ItemType": "Type",
+        "Summary": "Summary",
+        "Strength": "Relation",
+        "Status": "Status",
+        "Attribute": "Attribute"
+      }
     },
     "Backstage": {
       "AutoName": "{board} — Backstage",

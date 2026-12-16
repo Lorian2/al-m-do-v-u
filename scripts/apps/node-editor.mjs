@@ -3,6 +3,7 @@
  * polaroid, post-it (`note`), recorte datilografado (`clipping`) ou pergunta/hipótese (`question`).
  */
 import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS } from "../constants.mjs";
+import { getDocumentCardMeta } from "../adapters/registry.mjs";
 import { NOTE_COLORS, PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
 import { addNode, deleteNode, resolveNodeTarget, updateNode } from "../data/board-store.mjs";
 import { requestSuggestPolaroid } from "../net/queries.mjs";
@@ -114,6 +115,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const context = await super._prepareContext(options);
     const d = this.draft;
     const linkedDoc = d.uuid ? await fromUuid(d.uuid).catch(() => null) : null;
+    const linkedMeta = linkedDoc ? getDocumentCardMeta(linkedDoc) : [];
     const canToggleHidden = game.user.isGM && !this.suggestMode && this.page.system.scope !== "backstage";
     const defaultCardColor = d.kind === "note" ? DEFAULT_NOTE_COLOR : DEFAULT_QUESTION_COLOR;
     const activeColor = String(d.color || defaultCardColor);
@@ -148,7 +150,8 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       pinColors: PIN_COLORS.map(c => ({ color: c, active: c.toLowerCase() === d.pin.toLowerCase() })),
       rotation: d.rotation,
       uuid: d.uuid,
-      linkedName: linkedDoc?.name ?? d.uuid
+      linkedName: linkedDoc?.name ?? d.uuid,
+      linkedMeta
     });
   }
 

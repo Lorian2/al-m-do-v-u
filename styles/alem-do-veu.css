@@ -882,13 +882,19 @@
 
   .alem-do-veu.adv-dialog .adv-linked-box {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 6px 10px;
+    flex-direction: column;
+    gap: 6px;
+    padding: 7px 10px;
     border-radius: 4px;
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   .alem-do-veu.adv-dialog .adv-linked-info {
@@ -903,6 +909,38 @@
   .alem-do-veu.adv-dialog .adv-linked-actions {
     display: flex;
     gap: 4px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-meta {
+    margin: 0;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-meta-item {
+    display: flex;
+    gap: 6px;
+    line-height: 1.3;
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-meta-item dt {
+    flex: 0 0 auto;
+    color: #c2b6a6;
+    font-weight: 600;
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-meta-item dt::after {
+    content: ":";
+  }
+
+  .alem-do-veu.adv-dialog .adv-linked-meta-item dd {
+    margin: 0;
+    color: #efe7dc;
+    overflow-wrap: anywhere;
   }
 
   .alem-do-veu.adv-dialog .adv-link-endpoints {

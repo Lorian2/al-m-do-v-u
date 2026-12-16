@@ -26,6 +26,13 @@ import {
   MIN_PROJECTION_SIZE, normalizeProjection, worldTransformToCss
 } from "../scripts/scene/projection-math.mjs";
 import { normalizeSocketMessage } from "../scripts/net/socket.mjs";
+import { stripHtml } from "../scripts/adapters/generic.mjs";
+import { k4ltAdapter } from "../scripts/adapters/k4lt.mjs";
+import {
+  buildCardFromDocument, getAdapter, getDocumentCardMeta, getSystemBoardDefaults,
+  listAdapters, registerAdapter, unregisterAdapter
+} from "../scripts/adapters/registry.mjs";
+import { buildSampleBoardData } from "../scripts/data/starter-board.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -332,4 +339,114 @@ test("export-png: quebra de linhas e nome de arquivo seguro", () => {
   assert.ok(lines.length >= 3 && lines.length <= 5);
   assert.equal(safePngFilename("Caso dos Ermos — Nº 4!"), "caso-dos-ermos-no-4.png");
   assert.equal(safePngFilename("   "), "quadro-investigacao.png");
+});
+
+test("adapters: registro, fallback genérico e isolamento de erros", () => {
+  assert.equal(getAdapter("sistema-inexistente").id, "generic");
+  assert.equal(stripHtml("<p>Olá&nbsp;<strong>mundo</strong>&rsquo;s</p>", 50), "Olá mundo's");
+
+  registerAdapter("teste-sys", {
+    defaultTheme: "kult",
+    enrichDocumentCard(doc, base) {
+      return { ...base, pin: "#1f4fa3", kind: "note", body: "extra" };
+    },
+    getCardMeta() {
+      return [{ label: "Tag", value: "Teste" }];
+    }
+  });
+  assert.ok(listAdapters().includes("teste-sys"));
+  assert.equal(getSystemBoardDefaults("teste-sys").defaultTheme, "kult");
+
+  const card = buildCardFromDocument({ name: "X", img: "a.png", uuid: "Actor.1" }, { systemId: "teste-sys" });
+  assert.equal(card.kind, "note");
+  assert.equal(card.pin, "#1f4fa3");
+  assert.equal(card.body, "extra");
+  assert.deepEqual(getDocumentCardMeta({ name: "X" }, { systemId: "teste-sys" }), [{ label: "Tag", value: "Teste" }]);
+
+  // Adaptador que lança erro nunca quebra o drop
+  registerAdapter("quebrado", {
+    enrichDocumentCard() { throw new Error("boom"); },
+    getCardMeta() { throw new Error("boom"); }
+  });
+  const fallback = buildCardFromDocument({ name: "Salvo", img: "a.png", uuid: "Actor.2" }, { systemId: "quebrado" });
+  assert.equal(fallback.kind, "polaroid");
+  assert.equal(fallback.caption, "Salvo");
+  assert.deepEqual(getDocumentCardMeta({ name: "Salvo" }, { systemId: "quebrado" }), []);
+
+  unregisterAdapter("teste-sys");
+  unregisterAdapter("quebrado");
+});
+
+test("adapters/k4lt: enriquece atores/itens e protege Segredos Obscuros de não-donos", () => {
+  registerAdapter("k4lt", k4ltAdapter);
+  const pc = {
+    documentName: "Actor",
+    type: "pc",
+    name: "Rebecca Cooper",
+    img: "systems/k4lt/assets/rebecca.jpg",
+    uuid: "Actor.pc1",
+    isOwner: false,
+    system: {
+      stability: { value: 2, max: 9 },
+      conditionObsessed: { state: "checked" }
+    },
+    items: [
+      { type: "occupation", name: "Antiquarian", system: { archetype: "Occultist" } },
+      { type: "darksecret", name: "Forbidden Knowledge", system: { description: "<p>Segredo</p>" } },
+      { type: "dramatichook", name: "Find the Book", system: { completed: false } },
+      { type: "relationship", name: "The Shadow Man", system: { summary: "Knows too much" } }
+    ]
+  };
+
+  const pcCard = buildCardFromDocument(pc, { systemId: "k4lt", isGM: false });
+  assert.equal(pcCard.kind, "polaroid");
+  assert.equal(pcCard.caption, "Rebecca Cooper");
+  assert.equal(pcCard.pin, "#d49b2a");
+
+  // Outro jogador (não dono) vê ocupação e estabilidade, mas NUNCA o Segredo Obscuro
+  const publicMeta = getDocumentCardMeta(pc, { systemId: "k4lt", isGM: false });
+  assert.ok(publicMeta.some(m => m.value.includes("Antiquarian")));
+  assert.ok(!publicMeta.some(m => m.value.includes("Forbidden Knowledge")));
+
+  // Mestre vê Segredo Obscuro, Gancho Dramático e Condições
+  const gmMeta = getDocumentCardMeta(pc, { systemId: "k4lt", isGM: true });
+  assert.ok(gmMeta.some(m => m.value.includes("Forbidden Knowledge")));
+  assert.ok(gmMeta.some(m => m.value.includes("Find the Book")));
+
+  // Itens narrativos viram tipos de cartão naturais
+  const dsCard = buildCardFromDocument({
+    documentName: "Item", type: "darksecret", name: "Forbidden Knowledge",
+    img: "book.webp", uuid: "Item.ds1", system: { description: "<p>A horrid truth.</p>" }
+  }, { systemId: "k4lt" });
+  assert.equal(dsCard.kind, "clipping");
+  assert.equal(dsCard.body, "A horrid truth.");
+
+  const hookCard = buildCardFromDocument({
+    documentName: "Item", type: "dramatichook", name: "Uncover the Cult",
+    uuid: "Item.dh1", system: { description: "<p>Follow the ash.</p>" }
+  }, { systemId: "k4lt" });
+  assert.equal(hookCard.kind, "question");
+
+  const relCard = buildCardFromDocument({
+    documentName: "Item", type: "relationship", name: "The Shadow Man",
+    uuid: "Item.r1", system: { summary: "Always watching", strength: 2 }
+  }, { systemId: "k4lt" });
+  assert.equal(relCard.kind, "note");
+  assert.equal(relCard.body, "Always watching");
+
+  unregisterAdapter("k4lt");
+});
+
+test("starter-board: gera quadro de exemplo bilíngue com os 4 tipos de cartão e bastidores", () => {
+  for (const lang of ["pt-BR", "en"]) {
+    const sample = buildSampleBoardData(lang, { author: "gm1" });
+    const kinds = new Set(Object.values(sample.nodes).map(n => n.kind));
+    assert.deepEqual([...kinds].sort(), ["clipping", "note", "polaroid", "question"]);
+    for (const link of Object.values(sample.links)) {
+      assert.ok(link.from in sample.nodes && link.to in sample.nodes);
+      assert.ok(link.type in sample.legend);
+    }
+    assert.ok(Object.keys(sample.backstage.nodes).length >= 1);
+    assert.ok(Object.keys(sample.backstage.links).length >= 1);
+  }
 });

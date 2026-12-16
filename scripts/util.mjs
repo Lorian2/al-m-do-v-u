@@ -3,8 +3,6 @@
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
 
-const { OBSERVER, OWNER, NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
-
 /**
  * Abre o documento ligado a uma polaroid (clique duplo).
  * Se for página de diário, abre o diário direto naquela página; demais documentos abrem a ficha.
@@ -34,6 +32,7 @@ export async function openLinkedDocument(uuid) {
  * @returns {JournalEntryPage[]}
  */
 export function listBoards({ includeBackstage = false } = {}) {
+  const { OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
   const boards = [];
   for (const entry of game.journal) {
     if (!entry.testUserPermission(game.user, OBSERVER)) continue;
@@ -58,6 +57,7 @@ export function findDefaultBoard() {
  * Usa uma flag no JournalEntry para não depender do nome (que pode ser traduzido ou renomeado).
  */
 export async function ensureBoardsJournal() {
+  const { OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
   const existing = game.journal.find(j => j.getFlag(MODULE_ID, "isContainer"));
   if (existing) return existing;
   return JournalEntry.create({
@@ -69,9 +69,13 @@ export async function ensureBoardsJournal() {
 
 /**
  * Cria um novo quadro (página "alem-do-veu.board") e retorna a página criada.
- * @param {{ name?: string, scope?: "group"|"personal"|"backstage", theme?: "cork"|"kult", ownerId?: string, journal?: JournalEntry }} [options]
+ * @param {{ name?: string, scope?: "group"|"personal"|"backstage", theme?: "cork"|"kult", ownerId?: string, journal?: JournalEntry, legend?: object, nodes?: object, links?: object }} [options]
  */
-export async function createBoard({ name, scope = "group", theme = "cork", ownerId = game.user.id, journal } = {}) {
+export async function createBoard({
+  name, scope = "group", theme = "cork", ownerId = game.user.id, journal,
+  legend = null, nodes = null, links = null
+} = {}) {
+  const { OWNER, NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
   const entry = journal ?? await ensureBoardsJournal();
   const ownership = scope === "group"
     ? { default: OWNER }
@@ -83,11 +87,15 @@ export async function createBoard({ name, scope = "group", theme = "cork", owner
     : scope === "personal"
       ? game.i18n.format("ALEM_DO_VEU.DefaultPersonalBoardName", { user: game.users.get(ownerId)?.name ?? "" })
       : game.i18n.localize("ALEM_DO_VEU.DefaultBackstageBoardName");
+  const system = { scope, theme };
+  if (legend && typeof legend === "object") system.legend = legend;
+  if (nodes && typeof nodes === "object") system.nodes = nodes;
+  if (links && typeof links === "object") system.links = links;
   const [page] = await entry.createEmbeddedDocuments("JournalEntryPage", [{
     name: name || defaultName,
     type: BOARD_TYPE,
     ownership,
-    system: { scope, theme }
+    system
   }]);
   return page;
 }

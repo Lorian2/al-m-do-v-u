@@ -4,11 +4,13 @@
  * Para o Mestre, mescla automaticamente a página de bastidores (cartões e fios ocultos).
  */
 import { BOARD_TYPE, MODULE_ID } from "../constants.mjs";
-import { centeredCardPos, extractDocumentCard, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
+import { buildCardFromDocument, getSystemBoardDefaults } from "../adapters/registry.mjs";
+import { centeredCardPos, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
 import {
-  addLink, addPolaroid, deleteLink, deleteNodes, getBackstagePage,
+  addLink, addNode, deleteLink, deleteNodes, getBackstagePage,
   hideNode, moveNodes, revealAllBackstage, revealNode, setTheme
 } from "../data/board-store.mjs";
+import { createSampleBoard } from "../data/starter-board.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
 import { bindBoardPresence } from "../net/socket.mjs";
 import { promptProjectBoard } from "../scene/layer.mjs";
@@ -328,23 +330,24 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       doc = await cls?.fromDropData?.(dragData).catch(() => null);
     }
 
-    let card = doc ? extractDocumentCard(doc) : null;
+    let card = doc ? buildCardFromDocument(doc) : null;
     if (!card) {
       const uri = event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || "";
       if (/\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i.test(uri.trim())) {
-        card = { img: uri.trim(), caption: "", uuid: null };
+        card = { kind: "polaroid", img: uri.trim(), caption: "", uuid: null };
       }
     }
     if (!card) return;
 
-    const pos = centeredCardPos(world.x, world.y, "polaroid");
+    const kind = card.kind || "polaroid";
+    const pos = centeredCardPos(world.x, world.y, kind);
     if (!this.page.isOwner) {
       // Jogador Observador: abre o editor em modo sugestão preenchido com o documento solto
-      NodeEditor.open(this.page, { position: pos, suggest: true, initial: card });
+      NodeEditor.open(this.page, { kind, position: pos, suggest: true, initial: card });
       return;
     }
 
-    const created = await addPolaroid(this.page, {
+    const created = await addNode(this.page, {
       ...pos,
       ...card,
       hidden: this.canUseBackstage && this.hiddenMode
@@ -395,6 +398,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onCreateBoard() {
     const esc = foundry.utils.escapeHTML;
     const isGM = game.user.isGM;
+    const defaults = getSystemBoardDefaults();
     const players = isGM ? game.users.filter(u => !u.isGM) : [];
     const ownerOpts = players.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
     const scopeField = isGM ? `
@@ -416,7 +420,24 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
             ${ownerOpts}
           </select>
         </div>
-      </div>` : ""}` : "";
+      </div>` : ""}
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.CreateBoard.Template")}</label>
+        <div class="form-fields">
+          <select name="template">
+            <option value="blank">${game.i18n.localize("ALEM_DO_VEU.CreateBoard.TemplateBlank")}</option>
+            <option value="sample">${game.i18n.localize("ALEM_DO_VEU.CreateBoard.TemplateSample")}</option>
+          </select>
+        </div>
+      </div>` : "";
+
+    const presetField = isGM && defaults.presetLegend ? `
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.CreateBoard.UseSystemLegend")}</label>
+        <div class="form-fields">
+          <input type="checkbox" name="useSystemLegend" checked>
+        </div>
+      </div>` : "";
 
     const content = `
       <div class="form-group">
@@ -430,11 +451,12 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
         <label>${game.i18n.localize("ALEM_DO_VEU.Board.FIELDS.theme.label")}</label>
         <div class="form-fields">
           <select name="theme">
-            <option value="cork">${game.i18n.localize("ALEM_DO_VEU.Theme.cork")}</option>
-            <option value="kult">${game.i18n.localize("ALEM_DO_VEU.Theme.kult")}</option>
+            <option value="cork" ${defaults.defaultTheme === "cork" ? "selected" : ""}>${game.i18n.localize("ALEM_DO_VEU.Theme.cork")}</option>
+            <option value="kult" ${defaults.defaultTheme === "kult" ? "selected" : ""}>${game.i18n.localize("ALEM_DO_VEU.Theme.kult")}</option>
           </select>
         </div>
-      </div>`;
+      </div>
+      ${presetField}`;
 
     const result = await DialogV2.input({
       window: { title: game.i18n.localize("ALEM_DO_VEU.CreateBoard.Title"), icon: "fa-solid fa-plus" },
@@ -445,14 +467,24 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     let created = null;
     if (isGM) {
-      created = await createBoard({
-        name: result.name,
-        scope: result.scope || "group",
-        theme: result.theme || "cork",
-        ownerId: result.ownerId || game.user.id
-      });
+      if (result.template === "sample") {
+        created = await createSampleBoard({
+          name: result.name,
+          scope: result.scope || "group",
+          theme: result.theme || defaults.defaultTheme,
+          ownerId: result.ownerId || game.user.id
+        });
+      } else {
+        created = await createBoard({
+          name: result.name,
+          scope: result.scope || "group",
+          theme: result.theme || defaults.defaultTheme,
+          ownerId: result.ownerId || game.user.id,
+          legend: result.useSystemLegend && defaults.presetLegend ? defaults.presetLegend : null
+        });
+      }
     } else {
-      created = await requestCreatePersonalBoard({ name: result.name, theme: result.theme || "cork" });
+      created = await requestCreatePersonalBoard({ name: result.name, theme: result.theme || defaults.defaultTheme });
     }
     if (created) {
       BoardApp.open(created);

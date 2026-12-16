@@ -7,11 +7,12 @@
  *   (arrastar polaroids, puxar fios, soltar documentos, mover/redimensionar a moldura).
  */
 import { BOARD_TYPE, MODULE_ID } from "../constants.mjs";
+import { buildCardFromDocument } from "../adapters/registry.mjs";
 import {
-  centeredPolaroidPos, extractDocumentCard, mergeBoardView, roundCoord, sortedLegendEntries
+  centeredCardPos, centeredPolaroidPos, mergeBoardView, roundCoord, sortedLegendEntries
 } from "../data/board-ops.mjs";
 import {
-  addLink, addPolaroid, deleteLink, deleteNodes, getBackstagePage,
+  addLink, addNode, deleteLink, deleteNodes, getBackstagePage,
   hideNode, moveNodes, revealNode
 } from "../data/board-store.mjs";
 import { BoardApp } from "../apps/board-app.mjs";
@@ -501,21 +502,22 @@ class ProjectionOverlay {
       doc = await cls?.fromDropData?.(dragData).catch(() => null);
     }
 
-    let card = doc ? extractDocumentCard(doc) : null;
+    let card = doc ? buildCardFromDocument(doc) : null;
     if (!card) {
       const uri = event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || "";
       if (/\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i.test(uri.trim())) {
-        card = { img: uri.trim(), caption: "", uuid: null };
+        card = { kind: "polaroid", img: uri.trim(), caption: "", uuid: null };
       }
     }
     if (!card) return;
 
-    const pos = centeredPolaroidPos(world.x, world.y);
+    const kind = card.kind || "polaroid";
+    const pos = centeredCardPos(world.x, world.y, kind);
     if (!frame.page.isOwner) {
-      NodeEditor.open(frame.page, { position: pos, suggest: true, initial: card });
+      NodeEditor.open(frame.page, { kind, position: pos, suggest: true, initial: card });
       return;
     }
-    const created = await addPolaroid(frame.page, { ...pos, ...card });
+    const created = await addNode(frame.page, { ...pos, ...card });
     if (created) frame.renderer.select("node", created.id);
   }
 
