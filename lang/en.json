@@ -46,7 +46,10 @@
     },
     "Hints": {
       "PinDrag": "Drag onto another card to connect a string",
-      "BoardUsage": "Drag from one pin to another to tie strings · Drop documents from the sidebar"
+      "BoardUsage": "Drag pins to tie strings · Alt+Click to ping · Drop documents from sidebar"
+    },
+    "Presence": {
+      "PingCard": "Ping this card for everyone"
     },
     "Toolbar": {
       "SelectBoard": "Select board",
@@ -107,6 +110,10 @@
       "ShowSceneProjections": {
         "Name": "Show board projections on scenes",
         "Hint": "Displays boards projected onto the active scene (per-client preference)."
+      },
+      "EnableSounds": {
+        "Name": "Pin, string, and reveal sounds",
+        "Hint": "Plays subtle synthesized sound effects when pinning polaroids, tying strings, pinging, or revealing clues."
       }
     },
     "Scene": {

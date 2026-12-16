@@ -23,6 +23,7 @@ import {
   clampOpacity, computeFrameBoardView, defaultProjectionRect,
   MIN_PROJECTION_SIZE, normalizeProjection, worldTransformToCss
 } from "../scripts/scene/projection-math.mjs";
+import { normalizeSocketMessage } from "../scripts/net/socket.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -267,4 +268,28 @@ test("projection-math: normalização, matriz CSS, retângulo padrão e enquadra
   const fit = computeFrameBoardView([{ x: 0, y: 0 }, { x: 400, y: 200 }], 1200, 800);
   assert.ok(fit.viewZoom > 0 && fit.viewZoom <= 1);
   assert.ok(Number.isFinite(fit.viewX) && Number.isFinite(fit.viewY));
+});
+
+test("socket: normalizeSocketMessage valida mensagens e ignora eco próprio", () => {
+  const board = "JournalEntry.a.JournalEntryPage.b";
+  assert.equal(normalizeSocketMessage({ type: "cursor", boardUuid: board, userId: "me", x: 10, y: 20 }, "me"), null);
+  assert.deepEqual(
+    normalizeSocketMessage({ type: "cursor", boardUuid: board, userId: "u2", x: 10, y: 20 }, "me"),
+    { type: "cursor", boardUuid: board, userId: "u2", x: 10, y: 20 }
+  );
+  assert.equal(normalizeSocketMessage({ type: "cursor", boardUuid: board, userId: "u2", x: Number.NaN, y: 0 }, "me"), null);
+  assert.deepEqual(
+    normalizeSocketMessage({ type: "ping", boardUuid: board, userId: "u2", x: 50, y: 60, nodeId: "n1" }, "me"),
+    { type: "ping", boardUuid: board, userId: "u2", x: 50, y: 60, nodeId: "n1" }
+  );
+  assert.deepEqual(
+    normalizeSocketMessage({ type: "hold", boardUuid: board, userId: "u2", nodeId: "n1" }, "me"),
+    { type: "hold", boardUuid: board, userId: "u2", nodeId: "n1" }
+  );
+  assert.deepEqual(
+    normalizeSocketMessage({ type: "reveal", boardUuid: board, userId: "gm", nodeIds: ["n1", "", 42] }, "me"),
+    { type: "reveal", boardUuid: board, userId: "gm", nodeIds: ["n1"] }
+  );
+  assert.equal(normalizeSocketMessage({ type: "reveal", boardUuid: board, userId: "gm", nodeIds: [] }, "me"), null);
+  assert.equal(normalizeSocketMessage({ type: "desconhecido", boardUuid: board, userId: "u2" }, "me"), null);
 });

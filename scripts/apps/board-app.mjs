@@ -10,6 +10,7 @@ import {
   hideNode, moveNode, revealAllBackstage, revealNode, setTheme
 } from "../data/board-store.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
+import { bindBoardPresence } from "../net/socket.mjs";
 import { promptProjectBoard } from "../scene/layer.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
@@ -89,6 +90,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     /** Mestre: exibir cartões/fios dos bastidores sobrepostos ao quadro. */
     this.showBackstage = true;
     this._hooks = [];
+    this._presenceAbort = null;
     this._saveTimer = null;
   }
 
@@ -202,6 +204,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!stage || this.renderer?.stage === stage) return;
     this.interaction?.destroy();
     this.renderer?.destroy();
+    this._presenceAbort?.abort();
+    this._presenceAbort = new AbortController();
     this.renderer = new BoardRenderer(stage, {
       editable: this.page.isOwner,
       canHide: this.canUseBackstage,
@@ -212,6 +216,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
         reveal: game.i18n.localize("ALEM_DO_VEU.Backstage.Reveal"),
         hide: game.i18n.localize("ALEM_DO_VEU.Backstage.Hide"),
+        ping: game.i18n.localize("ALEM_DO_VEU.Presence.PingCard"),
         hiddenBadge: game.i18n.localize("ALEM_DO_VEU.Backstage.HiddenBadge"),
         pinHint: game.i18n.localize("ALEM_DO_VEU.Hints.PinDrag")
       }
@@ -220,6 +225,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       getActiveLinkStyle: () => this.page.system.legend[this.currentLinkType] ?? { color: "#b3121b", dash: "solid" }
     });
     this.#wireRendererEvents();
+    bindBoardPresence(this.renderer, this.page.uuid, this._presenceAbort.signal);
     this.renderer.sync(this.mergedData());
     this.#restoreView();
   }
@@ -229,6 +235,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const [name, id] of this._hooks) Hooks.off(name, id);
     this._hooks = [];
     this.#saveView();
+    this._presenceAbort?.abort();
+    this._presenceAbort = null;
     this.interaction?.destroy();
     this.interaction = null;
     this.renderer?.destroy();

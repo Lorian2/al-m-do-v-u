@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 2026-12-16
+
+### Fase 4 — Vida (Presença, Ping, Sons, Revelação e Tema KULT)
+- **Presença ao vivo via socket (`module.alem-do-veu`):** cursores remotos com nome e cor de cada jogador (com throttle e expiração por inatividade), indicador de quem está arrastando um cartão (`hold`) e **ping** ("olhem aqui") por `Alt+Clique` ou botão no cartão (inclusive para Observadores). Funciona tanto na janela quanto na projeção na cena.
+- **Sons procedurais (Web Audio API):** cliques de alfinete na cortiça, estalo de fio, ping e acorde tenso de revelação — respeitando o volume de interface do Foundry e a nova configuração de cliente `enableSounds`.
+- **Animação ao revelar pistas:** efeito visual sincronizado entre clientes quando o Mestre revela cartões dos bastidores.
+- **Tema KULT — Além do Véu polido:** textura de papel queimado e fendas da Ilusão, polaroids envelhecidas de alto contraste, vinheta escura carmesim e pulsação sutil nos fios (com suporte a `prefers-reduced-motion`).
+
 ## [0.4.0] - 2026-12-16
 
 ### Fase 3 — Projeção Editável na Cena

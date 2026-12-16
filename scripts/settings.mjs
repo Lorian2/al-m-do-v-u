@@ -31,4 +31,13 @@ export function registerSettings({ onShowProjectionsChange = null } = {}) {
     default: true,
     onChange: value => onShowProjectionsChange?.(Boolean(value))
   });
+
+  game.settings.register(MODULE_ID, "enableSounds", {
+    name: "ALEM_DO_VEU.Settings.EnableSounds.Name",
+    hint: "ALEM_DO_VEU.Settings.EnableSounds.Hint",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: true
+  });
 }

@@ -38,6 +38,7 @@
       <button id="resetZoom" type="button">100%</button>
       <button id="zoomIn" type="button">+</button>
       <button id="fit" type="button">Enquadrar</button>
+      <button id="demoReveal" type="button">Testar revelação</button>
     </div>
   </div>
   <div id="stage" tabindex="0"></div>
@@ -47,6 +48,7 @@
     import { findConnectedLinkIds, findExistingLink } from "/scripts/data/board-ops.mjs";
     import { BoardInteraction } from "/scripts/render/interaction.mjs";
     import { BoardRenderer } from "/scripts/render/renderer.mjs";
+    import { playPin, playPing, playReveal, playString } from "/scripts/sound.mjs";
 
     const svgPhoto = (bg, accent, label) =>
       "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -94,7 +96,12 @@
       const existing = findExistingLink(sample.links, e.detail.from, e.detail.to);
       if (existing) existing[1].type = linkTypeSelect.value;
       else sample.links[`l${++linkSeq}`] = { from: e.detail.from, to: e.detail.to, type: linkTypeSelect.value, label: "" };
+      playString();
       renderer.sync(sample);
+    });
+    renderer.addEventListener("boardping", e => {
+      playPing();
+      renderer.showPing({ x: e.detail.x, y: e.detail.y, nodeId: e.detail.nodeId, color: "#e6b85c", name: "Você" });
     });
     renderer.addEventListener("nodedelete", e => {
       delete sample.nodes[e.detail.id];
@@ -120,6 +127,10 @@
     document.getElementById("theme").addEventListener("change", e => {
       sample.theme = e.target.value;
       renderer.sync(sample);
+    });
+    document.getElementById("demoReveal").addEventListener("click", () => {
+      playReveal();
+      renderer.animateReveal(["n3"]);
     });
   </script>
 </body>

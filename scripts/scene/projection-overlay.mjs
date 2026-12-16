@@ -19,6 +19,7 @@ import { LinkEditor } from "../apps/link-editor.mjs";
 import { NodeEditor } from "../apps/node-editor.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
+import { bindBoardPresence } from "../net/socket.mjs";
 import { legendLabel, openLinkedDocument } from "../util.mjs";
 import {
   computeFrameBoardView, MIN_PROJECTION_SIZE, worldTransformToCss
@@ -185,6 +186,7 @@ class ProjectionOverlay {
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
         reveal: game.i18n.localize("ALEM_DO_VEU.Backstage.Reveal"),
         hide: game.i18n.localize("ALEM_DO_VEU.Backstage.Hide"),
+        ping: game.i18n.localize("ALEM_DO_VEU.Presence.PingCard"),
         hiddenBadge: game.i18n.localize("ALEM_DO_VEU.Backstage.HiddenBadge"),
         pinHint: game.i18n.localize("ALEM_DO_VEU.Hints.PinDrag")
       }
@@ -251,6 +253,7 @@ class ProjectionOverlay {
 
     this.#bindFrameNavigation(frame, abort.signal);
     if (game.user.isGM) this.#bindFrameMoveResize(frame, abort.signal);
+    bindBoardPresence(renderer, page.uuid, abort.signal);
     this.#renderFrameChrome(frame);
     renderer.sync(this.#mergedData(page));
 

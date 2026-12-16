@@ -9,6 +9,7 @@
  * Não grava no Foundry diretamente: dispara eventos no `renderer` para que o dono
  * (BoardApp na janela ou projeção na cena) decida como salvar.
  */
+import { POLAROID } from "../constants.mjs";
 import { roundCoord } from "../data/board-ops.mjs";
 import { screenToWorld, stageScaleOf } from "./viewport.mjs";
 
@@ -65,6 +66,16 @@ export class BoardInteraction {
     stage.addEventListener("pointerdown", event => {
       if (event.button !== 0) return;
 
+      // Alt + Clique em qualquer ponto do quadro dispara ping ("olhem aqui")
+      if (event.altKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        const card = event.target.closest?.(".adv-node");
+        const world = this.#clientToWorld(event.clientX, event.clientY);
+        this.#emit("boardping", { x: world.x, y: world.y, nodeId: card?.dataset.nodeId ?? null });
+        return;
+      }
+
       // Botões de ação rápida no canto do cartão
       const cardBtn = event.target.closest?.("[data-card-action]");
       if (cardBtn) {
@@ -73,7 +84,12 @@ export class BoardInteraction {
         const id = card?.dataset.nodeId;
         if (!id) return;
         const action = cardBtn.dataset.cardAction;
-        if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
+        if (action === "ping") {
+          const pos = this.renderer.getNodePosition(id);
+          const x = (pos?.x ?? 0) + POLAROID.width / 2;
+          const y = (pos?.y ?? 0) + POLAROID.height / 2;
+          this.#emit("boardping", { x, y, nodeId: id });
+        } else if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
         else if (action === "delete" && this.renderer.editable) this.#emit("nodedelete", { id });
         else if (action === "reveal" && this.renderer.canHide) this.#emit("nodereveal", { id });
         else if (action === "hide" && this.renderer.canHide) this.#emit("nodehide", { id });
@@ -137,6 +153,10 @@ export class BoardInteraction {
 
     /* ---------- Pointer Move ---------- */
     stage.addEventListener("pointermove", event => {
+      // Informa posição do cursor em coordenadas do quadro para presença ao vivo (socket)
+      const cursorWorld = this.#clientToWorld(event.clientX, event.clientY);
+      this.#emit("cursormove", { x: cursorWorld.x, y: cursorWorld.y });
+
       if (cardDrag && event.pointerId === cardDrag.pointerId) {
         const dx = event.clientX - cardDrag.sx;
         const dy = event.clientY - cardDrag.sy;
@@ -144,6 +164,7 @@ export class BoardInteraction {
         if (!cardDrag.moved) {
           cardDrag.moved = true;
           cardDrag.el.classList.add("adv-dragging");
+          this.#emit("nodehold", { id: cardDrag.id });
         }
         const zoom = this.renderer.view.zoom;
         const scale = this.#stageScale();
@@ -154,8 +175,7 @@ export class BoardInteraction {
       }
 
       if (pinDrag && event.pointerId === pinDrag.pointerId) {
-        const worldPt = this.#clientToWorld(event.clientX, event.clientY);
-        this.renderer.setPreviewLink(pinDrag.fromId, worldPt, pinDrag.style);
+        this.renderer.setPreviewLink(pinDrag.fromId, cursorWorld, pinDrag.style);
         const under = this.#findCardAt(event.clientX, event.clientY, pinDrag.fromId);
         if (under !== hoverTargetEl) {
           clearHoverTarget();
@@ -167,6 +187,10 @@ export class BoardInteraction {
       }
     }, { signal });
 
+    stage.addEventListener("pointerleave", () => {
+      this.#emit("cursorleave", {});
+    }, { signal });
+
     /* ---------- Pointer Up / Cancel ---------- */
     const finishPointer = (event, cancelled = false) => {
       if (cardDrag && event.pointerId === cardDrag.pointerId) {
@@ -174,6 +198,7 @@ export class BoardInteraction {
         cardDrag = null;
         drag.el.classList.remove("adv-dragging");
         if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+        if (drag.moved) this.#emit("nodehold", { id: null });
         if (drag.moved && !cancelled) {
           this.#emit("nodemove", { id: drag.id, x: drag.cx, y: drag.cy });
         } else if (drag.moved && cancelled) {

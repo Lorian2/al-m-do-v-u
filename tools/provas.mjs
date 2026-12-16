@@ -48,11 +48,15 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       const hiddenBySetting = overlay?.classList.contains("adv-scene-hidden") ?? false;
       await game.settings.set("alem-do-veu", "showSceneProjections", true);
 
+      // Presença e ping do jogador Observador (Fase 4)
+      el.querySelector('[data-card-action="ping"]')?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+      const playerPingRendered = el.querySelectorAll(".adv-ping-ring").length >= 1;
+
       return {
         boardCount: boards.length,
         hasSuggestBtn, hasAddBtn, hasBackstageBtn, hasCreateBoardBtn,
         leakedSecret, visibleCards, suggestSubmitOk,
-        projCards, projLeaked, hiddenBySetting
+        projCards, projLeaked, hiddenBySetting, playerPingRendered
       };
     });
     conferir("jogador vê apenas o quadro público (sem bastidores)", pInfo.boardCount === 1 && pInfo.visibleCards === 1, pInfo);
@@ -60,6 +64,7 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     conferir("jogador Observador vê botão Sugerir e sem controles de Mestre/Edição", pInfo.hasSuggestBtn && !pInfo.hasAddBtn && !pInfo.hasBackstageBtn && pInfo.hasCreateBoardBtn, pInfo);
     conferir("NodeEditor abre em modo sugestão para Observador", pInfo.suggestSubmitOk, pInfo);
     conferir("projeção na cena exibe só pista pública e respeita showSceneProjections", pInfo.projCards === 1 && !pInfo.projLeaked && pInfo.hiddenBySetting, pInfo);
+    conferir("jogador Observador consegue disparar ping num cartão", pInfo.playerPingRendered, pInfo);
     return;
   }
 
@@ -217,11 +222,30 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       removed: projRemoved
     };
 
+    // 9. Presença ao vivo via socket: cursor, cursorLeave, ping, hold e animação de revelação (Fase 4)
+    api.socket.receive({ type: "cursor", boardUuid: page.uuid, userId: playerUser.id, x: 180, y: 140 });
+    const cursorShown = !!el.querySelector(`.adv-remote-cursor[data-user-id="${playerUser.id}"]`);
+    api.socket.receive({ type: "cursorLeave", boardUuid: page.uuid, userId: playerUser.id });
+    const cursorCleared = !el.querySelector(`.adv-remote-cursor[data-user-id="${playerUser.id}"]`);
+
+    api.socket.receive({ type: "ping", boardUuid: page.uuid, userId: playerUser.id, x: 50, y: 50, nodeId: p1.id });
+    const pingShown = el.querySelectorAll(".adv-ping-ring").length >= 1 && !!el.querySelector(`.adv-node[data-node-id="${p1.id}"].adv-pinged`);
+
+    api.socket.receive({ type: "hold", boardUuid: page.uuid, userId: playerUser.id, nodeId: p1.id });
+    const holdShown = !!el.querySelector(`.adv-node[data-node-id="${p1.id}"].adv-remote-held .adv-hold-badge`);
+    api.socket.receive({ type: "hold", boardUuid: page.uuid, userId: playerUser.id, nodeId: null });
+    const holdCleared = !el.querySelector(`.adv-node[data-node-id="${p1.id}"].adv-remote-held`);
+
+    api.socket.receive({ type: "reveal", boardUuid: page.uuid, userId: playerUser.id, nodeIds: [p1.id] });
+    const revealAnimated = !!el.querySelector(`.adv-node[data-node-id="${p1.id}"].adv-just-revealed`);
+
+    const presenceOk = { cursorShown, cursorCleared, pingShown, holdShown, holdCleared, revealAnimated };
+
     return {
       initialNodes, initialLinks, linkLabelText, l1DupUpdated: l1Dup?.updated === true,
       zoom0, zoom1, movedPos, themeApplied,
       backstageIsolation, playerPreviewHides, revealedNodeOk, revealedLinkOk, hiddenAgainOk,
-      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk
+      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk, presenceOk
     };
   });
   await dormir(100);
@@ -238,4 +262,5 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
   conferir("editores renderizam com controles de visibilidade do Mestre", info.editorsOk.node && info.editorsOk.link && info.editorsOk.legend, info.editorsOk);
   conferir("saveLegend e deleteNode aplicam ForcedDeletion", JSON.stringify(info.legendKeys) === JSON.stringify(["confirmed", "oculto"]) && Object.values(info.afterDelete).every(Boolean), { legendKeys: info.legendKeys, afterDelete: info.afterDelete });
   conferir("projeção editável na cena monta, acompanha transform, sincroniza e remove", Object.values(info.sceneProjectionOk).every(Boolean), info.sceneProjectionOk);
+  conferir("presença ao vivo (cursor, ping, hold e animação de revelação)", Object.values(info.presenceOk).every(Boolean), info.presenceOk);
 }

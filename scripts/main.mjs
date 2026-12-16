@@ -11,6 +11,8 @@ import { LegendEditor } from "./apps/legend-editor.mjs";
 import { LinkEditor } from "./apps/link-editor.mjs";
 import { NodeEditor } from "./apps/node-editor.mjs";
 import { registerQueries, requestCreatePersonalBoard, requestSuggestPolaroid } from "./net/queries.mjs";
+import { boardSocket } from "./net/socket.mjs";
+import * as sound from "./sound.mjs";
 import { BoardSceneLayer, projectBoardOnScene, promptProjectBoard } from "./scene/layer.mjs";
 import { sceneOverlay } from "./scene/projection-overlay.mjs";
 import * as projectionStore from "./scene/projection-store.mjs";
@@ -64,6 +66,8 @@ Hooks.once("init", () => {
       LinkEditor,
       LegendEditor,
       store,
+      socket: boardSocket,
+      sound,
       queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
       scene: {
         overlay: sceneOverlay,
@@ -79,7 +83,11 @@ Hooks.once("init", () => {
   }
 });
 
-// Sincronização das projeções editáveis na cena
+// Sincronização das projeções editáveis na cena e canal de socket
+Hooks.once("ready", () => {
+  boardSocket.register();
+});
+
 Hooks.on("canvasReady", () => {
   sceneOverlay.setVisible(game.settings.get(MODULE_ID, "showSceneProjections"));
   sceneOverlay.syncScene(canvas.scene);

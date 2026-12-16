@@ -1,29 +1,81 @@
 @layer alem-do-veu {
-  /* Tema KULT (base; efeitos de Ilusão rachando e manchas entram na Fase 4). */
+  /* Tema KULT — Além do Véu: papel queimado, manchas escuras, fendas da Ilusão e fios que pulsam. */
   .adv-stage[data-theme="kult"] {
-    background-color: #191314;
+    background-color: #151011;
     background-image:
-      radial-gradient(rgba(140, 20, 26, 0.16) 1.2px, transparent 2px),
-      radial-gradient(rgba(220, 195, 175, 0.06) 1px, transparent 1.8px),
+      radial-gradient(ellipse at 25% 30%, rgba(112, 16, 22, 0.22) 0%, transparent 55%),
+      radial-gradient(ellipse at 78% 72%, rgba(86, 24, 18, 0.18) 0%, transparent 50%),
+      radial-gradient(rgba(150, 22, 28, 0.18) 1.2px, transparent 2px),
+      radial-gradient(rgba(224, 198, 174, 0.06) 1px, transparent 1.8px),
       repeating-linear-gradient(
-        125deg,
-        rgba(120, 18, 24, 0.04) 0 18px,
-        rgba(0, 0, 0, 0.14) 18px 36px
+        122deg,
+        rgba(130, 18, 24, 0.05) 0 1px,
+        transparent 1px 44px
+      ),
+      repeating-linear-gradient(
+        34deg,
+        rgba(220, 190, 160, 0.025) 0 1px,
+        transparent 1px 68px
       );
     background-size:
-      calc(31px * var(--adv-zoom, 1)) calc(31px * var(--adv-zoom, 1)),
-      calc(47px * var(--adv-zoom, 1)) calc(47px * var(--adv-zoom, 1)),
-      calc(160px * var(--adv-zoom, 1)) calc(160px * var(--adv-zoom, 1));
+      100% 100%,
+      100% 100%,
+      calc(33px * var(--adv-zoom, 1)) calc(33px * var(--adv-zoom, 1)),
+      calc(51px * var(--adv-zoom, 1)) calc(51px * var(--adv-zoom, 1)),
+      calc(140px * var(--adv-zoom, 1)) calc(140px * var(--adv-zoom, 1)),
+      calc(180px * var(--adv-zoom, 1)) calc(180px * var(--adv-zoom, 1));
     background-position:
+      0 0,
+      0 0,
       var(--adv-px, 0px) var(--adv-py, 0px),
       calc(var(--adv-px, 0px) + 14px * var(--adv-zoom, 1)) calc(var(--adv-py, 0px) + 7px * var(--adv-zoom, 1)),
+      var(--adv-px, 0px) var(--adv-py, 0px),
       var(--adv-px, 0px) var(--adv-py, 0px);
   }
 
-  .adv-stage[data-theme="kult"] .adv-node.adv-polaroid {
-    background: #ddd2c0;
+  .adv-stage[data-theme="kult"]::after {
     box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.6),
-      0 10px 24px rgba(0, 0, 0, 0.72);
+      inset 0 0 130px rgba(0, 0, 0, 0.86),
+      inset 0 0 34px rgba(105, 12, 18, 0.34);
+  }
+
+  .adv-stage[data-theme="kult"] .adv-node.adv-polaroid {
+    background: linear-gradient(165deg, #dfd3bf 0%, #cfc0a7 78%, #baa68a 100%);
+    box-shadow:
+      inset 0 0 16px rgba(68, 34, 18, 0.32),
+      0 2px 4px rgba(0, 0, 0, 0.65),
+      0 12px 26px rgba(0, 0, 0, 0.78);
+  }
+
+  .adv-stage[data-theme="kult"] .adv-node.adv-polaroid .adv-photo img {
+    filter: contrast(1.12) saturate(0.72) sepia(0.16);
+  }
+
+  .adv-stage[data-theme="kult"] .adv-node.adv-polaroid figcaption {
+    color: #2b1211;
+  }
+
+  .adv-stage[data-theme="kult"] svg.adv-strings path.adv-string {
+    animation: adv-kult-pulse 4.2s ease-in-out infinite;
+  }
+
+  .adv-stage[data-theme="kult"] .adv-link-label {
+    background: rgba(16, 10, 11, 0.94);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  }
+
+  @keyframes adv-kult-pulse {
+    0%, 100% {
+      filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.65));
+    }
+    50% {
+      filter: drop-shadow(0 0 6px rgba(185, 22, 32, 0.72)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.65));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .adv-stage[data-theme="kult"] svg.adv-strings path.adv-string {
+      animation: none;
+    }
   }
 }

@@ -38,6 +38,7 @@ export class BoardRenderer extends EventTarget {
       remove: labels.remove ?? "Excluir",
       reveal: labels.reveal ?? "Revelar",
       hide: labels.hide ?? "Ocultar",
+      ping: labels.ping ?? "Apontar (ping)",
       hiddenBadge: labels.hiddenBadge ?? "Oculto",
       pinHint: labels.pinHint ?? "Arraste até outro cartão para ligar um fio"
     };
@@ -51,6 +52,14 @@ export class BoardRenderer extends EventTarget {
     this.nodeEls = new Map();
     /** @type {Map<string, { group: SVGGElement, hit: SVGPathElement, line: SVGPathElement, labelEl: HTMLElement|null }>} */
     this.linkEls = new Map();
+    /** @type {Map<string, { el: HTMLElement, timer: any }>} */
+    this.cursors = new Map();
+    /** @type {Map<string, { nodeId: string, badgeEl: HTMLElement, timer: any }>} */
+    this.holds = new Map();
+    /** @type {Set<string>} */
+    this._pendingReveals = new Set();
+    /** @type {Set<any>} */
+    this._timers = new Set();
     this.#build();
     if (panZoom) this.#bindPanZoom();
   }
@@ -84,7 +93,9 @@ export class BoardRenderer extends EventTarget {
     this.svg.append(this.previewPath);
     this.labelsLayer = d.createElement("div");
     this.labelsLayer.className = "adv-link-labels";
-    this.world.append(this.nodesLayer, this.svg, this.labelsLayer);
+    this.presenceLayer = d.createElement("div");
+    this.presenceLayer.className = "adv-presence";
+    this.world.append(this.nodesLayer, this.svg, this.labelsLayer, this.presenceLayer);
     this.stage.replaceChildren(this.world);
     this.applyView();
   }
@@ -261,6 +272,9 @@ export class BoardRenderer extends EventTarget {
         this.nodesLayer.append(el);
       }
       this.#updateNode(el, node);
+      if (this._pendingReveals.delete(id)) {
+        this.#triggerRevealClass(el);
+      }
     }
     for (const [id, el] of this.nodeEls) {
       if (!seen.has(id)) {
@@ -285,6 +299,7 @@ export class BoardRenderer extends EventTarget {
     const actions = d.createElement("div");
     actions.className = "adv-card-actions";
     actions.append(
+      this.#makeCardBtn("ping", "fa-solid fa-bullseye", this.labels.ping),
       this.#makeCardBtn("reveal", "fa-solid fa-eye", this.labels.reveal),
       this.#makeCardBtn("hide", "fa-solid fa-eye-slash", this.labels.hide),
       this.#makeCardBtn("open", "fa-solid fa-up-right-from-square", this.labels.open),
@@ -436,7 +451,137 @@ export class BoardRenderer extends EventTarget {
     }
   }
 
+  /* ---------------------------------------- */
+  /*  Presença ao vivo, ping e revelação      */
+  /* ---------------------------------------- */
+
+  #trackTimer(fn, ms) {
+    const t = setTimeout(() => { this._timers.delete(t); fn(); }, ms);
+    this._timers.add(t);
+    return t;
+  }
+
+  /** Mostra ou move o cursor de outro jogador em coordenadas do quadro. */
+  setRemoteCursor(userId, { name = "", color = "#e6b85c", x = 0, y = 0 } = {}) {
+    if (!userId || !this.presenceLayer) return;
+    let entry = this.cursors.get(userId);
+    if (!entry) {
+      const d = this.doc;
+      const el = d.createElement("div");
+      el.className = "adv-remote-cursor";
+      el.dataset.userId = userId;
+      const dot = d.createElement("span");
+      dot.className = "adv-cursor-pointer";
+      const tag = d.createElement("span");
+      tag.className = "adv-cursor-name";
+      el.append(dot, tag);
+      this.presenceLayer.append(el);
+      entry = { el, timer: null };
+      this.cursors.set(userId, entry);
+    }
+    entry.el.style.setProperty("--adv-user-color", String(color || "#e6b85c"));
+    entry.el.style.transform = `translate(${x}px, ${y}px)`;
+    const tag = entry.el.querySelector(".adv-cursor-name");
+    if (tag && tag.textContent !== name) tag.textContent = name;
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => this.clearRemoteCursor(userId), 4000);
+  }
+
+  clearRemoteCursor(userId) {
+    const entry = this.cursors.get(userId);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    entry.el.remove();
+    this.cursors.delete(userId);
+  }
+
+  /** Exibe um anel pulsante de ping no quadro (e destaca o cartão se `nodeId` for informado). */
+  showPing({ x = 0, y = 0, color = "#e6b85c", name = "", nodeId = null } = {}) {
+    if (!this.presenceLayer) return;
+    let px = x;
+    let py = y;
+    const cardEl = nodeId ? this.nodeEls.get(nodeId) : null;
+    if (cardEl && this.data?.nodes?.[nodeId]) {
+      const n = this.data.nodes[nodeId];
+      px = n.x + POLAROID.width / 2;
+      py = n.y + POLAROID.height / 2;
+      cardEl.classList.remove("adv-pinged");
+      void cardEl.offsetWidth;
+      cardEl.classList.add("adv-pinged");
+      this.#trackTimer(() => cardEl.classList.remove("adv-pinged"), 1600);
+    }
+
+    const d = this.doc;
+    const ring = d.createElement("div");
+    ring.className = "adv-ping-ring";
+    ring.style.left = `${px}px`;
+    ring.style.top = `${py}px`;
+    ring.style.setProperty("--adv-ping-color", String(color || "#e6b85c"));
+    if (name) {
+      const label = d.createElement("span");
+      label.className = "adv-ping-name";
+      label.textContent = name;
+      ring.append(label);
+    }
+    this.presenceLayer.append(ring);
+    this.#trackTimer(() => ring.remove(), 1800);
+  }
+
+  /** Destaca um cartão enquanto outro usuário o está arrastando. */
+  setRemoteHold(userId, { nodeId = null, name = "", color = "#e6b85c" } = {}) {
+    if (!userId) return;
+    const prev = this.holds.get(userId);
+    if (prev) {
+      clearTimeout(prev.timer);
+      prev.badgeEl.remove();
+      const prevEl = this.nodeEls.get(prev.nodeId);
+      if (prevEl && ![...this.holds.values()].some(h => h !== prev && h.nodeId === prev.nodeId)) {
+        prevEl.classList.remove("adv-remote-held");
+      }
+      this.holds.delete(userId);
+    }
+    if (!nodeId) return;
+    const el = this.nodeEls.get(nodeId);
+    if (!el) return;
+    el.classList.add("adv-remote-held");
+    el.style.setProperty("--adv-hold-color", String(color || "#e6b85c"));
+    const badgeEl = this.doc.createElement("span");
+    badgeEl.className = "adv-hold-badge";
+    badgeEl.style.setProperty("--adv-hold-color", String(color || "#e6b85c"));
+    badgeEl.textContent = name;
+    el.append(badgeEl);
+    const timer = setTimeout(() => this.setRemoteHold(userId, { nodeId: null }), 12_000);
+    this.holds.set(userId, { nodeId, badgeEl, timer });
+  }
+
+  /** Dispara a animação de revelação (pregar + brilho) em um ou mais cartões. */
+  animateReveal(nodeIds = []) {
+    for (const id of nodeIds) {
+      const el = this.nodeEls.get(id);
+      if (el) {
+        this.#triggerRevealClass(el);
+      } else {
+        this._pendingReveals.add(id);
+        this.#trackTimer(() => this._pendingReveals.delete(id), 2500);
+      }
+    }
+  }
+
+  #triggerRevealClass(el) {
+    el.classList.remove("adv-just-revealed");
+    void el.offsetWidth;
+    el.classList.add("adv-just-revealed");
+    this.#trackTimer(() => el.classList.remove("adv-just-revealed"), 1200);
+  }
+
   destroy() {
+    for (const entry of this.cursors.values()) clearTimeout(entry.timer);
+    for (const entry of this.holds.values()) clearTimeout(entry.timer);
+    for (const t of this._timers) clearTimeout(t);
+    this.cursors.clear();
+    this.holds.clear();
+    this._pendingReveals.clear();
+    this._timers.clear();
     this.stage.replaceChildren();
     this.nodeEls.clear();
     this.linkEls.clear();

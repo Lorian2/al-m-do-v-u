@@ -7,6 +7,8 @@ import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, STRING_DASHES } from "../constan
 import {
   clampRotation, findConnectedLinkIds, findExistingLink, randomRotation, roundCoord, sortedLegendEntries
 } from "./board-ops.mjs";
+import { boardSocket } from "../net/socket.mjs";
+import { playPin, playReveal, playString } from "../sound.mjs";
 
 const del = () => foundry.data.operators.ForcedDeletion.create();
 const { NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
@@ -123,6 +125,7 @@ export async function addPolaroid(page, {
     createdAt: Date.now()
   };
   await target.update({ [`system.nodes.${id}`]: node });
+  playPin();
   return { id, node, hidden: !!hidden };
 }
 
@@ -196,6 +199,8 @@ export async function revealNode(page, id) {
   if (!node) return false;
   await page.update({ [`system.nodes.${id}`]: serializeNode(node) });
   await bs.update({ [`system.nodes.${id}`]: del() });
+  playReveal();
+  boardSocket.emitReveal(page.uuid, [id]);
   return true;
 }
 
@@ -265,6 +270,7 @@ export async function addLink(page, { from, to, type, label = "", hidden = false
     author: game.user.id
   };
   await target.update({ [`system.links.${id}`]: link });
+  playString();
   return { id, link, updated: false, hidden: mustHide };
 }
 
@@ -350,6 +356,11 @@ export async function revealAllBackstage(page) {
   }
   await page.update(pubUpdate);
   await bs.update(bsUpdate);
+  const revealedIds = nodeEntries.map(([id]) => id);
+  if (revealedIds.length) {
+    playReveal();
+    boardSocket.emitReveal(page.uuid, revealedIds);
+  }
   return true;
 }
 

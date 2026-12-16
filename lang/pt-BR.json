@@ -46,7 +46,10 @@
     },
     "Hints": {
       "PinDrag": "Arraste até outro cartão para ligar um fio",
-      "BoardUsage": "Arraste de um alfinete a outro para ligar fios · Solte fichas da barra lateral"
+      "BoardUsage": "Arraste alfinetes para ligar fios · Alt+Clique aponta (ping) · Solte fichas da barra"
+    },
+    "Presence": {
+      "PingCard": "Apontar este cartão para a mesa (ping)"
     },
     "Toolbar": {
       "SelectBoard": "Escolher quadro",
@@ -107,6 +110,10 @@
       "ShowSceneProjections": {
         "Name": "Mostrar projeções de quadros nas cenas",
         "Hint": "Exibe os quadros projetados sobre a cena atual (preferência individual de cada cliente)."
+      },
+      "EnableSounds": {
+        "Name": "Sons de alfinete, fio e revelação",
+        "Hint": "Reproduz efeitos sonoros sutis sintetizados ao pregar polaroids, puxar fios, apontar (ping) ou revelar pistas."
       }
     },
     "Scene": {
