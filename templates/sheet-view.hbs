@@ -1,0 +1,22 @@
+<div>
+  {{#if title.show}}
+  <header class="journal-page-header">
+    <h{{title.level}}>{{name}}</h{{title.level}}>
+  </header>
+  {{/if}}
+
+  <section class="alem-do-veu adv-sheet-view" data-theme="{{system.theme}}">
+    <div class="adv-sheet-card">
+      <div class="adv-sheet-meta">
+        <span class="adv-badge"><i class="fa-solid fa-thumbtack"></i> {{scopeLabel}}</span>
+        <span class="adv-badge"><i class="fa-solid fa-palette"></i> {{themeLabel}}</span>
+        <span class="adv-badge"><i class="fa-solid fa-image"></i> {{nodeCount}}</span>
+        <span class="adv-badge"><i class="fa-solid fa-diagram-project"></i> {{linkCount}}</span>
+      </div>
+      <button type="button" class="adv-open-btn" data-action="openBoard">
+        <i class="fa-solid fa-up-right-from-square"></i>
+        {{localize "ALEM_DO_VEU.Sheet.OpenBoard"}}
+      </button>
+    </div>
+  </section>
+</div>

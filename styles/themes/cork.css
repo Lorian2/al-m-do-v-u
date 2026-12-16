@@ -1,0 +1,26 @@
+@layer alem-do-veu {
+  /* Cortiça noir: granulação em camadas que acompanha pan (--adv-px/--adv-py) e zoom (--adv-zoom). */
+  .adv-stage[data-theme="cork"],
+  .adv-stage:not([data-theme]) {
+    background-color: #5b3e28;
+    background-image:
+      radial-gradient(rgba(30, 17, 8, 0.24) 1px, transparent 1.4px),
+      radial-gradient(rgba(214, 169, 114, 0.16) 1px, transparent 1.6px),
+      radial-gradient(rgba(45, 25, 11, 0.2) 1.5px, transparent 2.2px),
+      repeating-linear-gradient(
+        135deg,
+        rgba(255, 224, 180, 0.03) 0 14px,
+        rgba(20, 10, 4, 0.04) 14px 28px
+      );
+    background-size:
+      calc(22px * var(--adv-zoom, 1)) calc(22px * var(--adv-zoom, 1)),
+      calc(37px * var(--adv-zoom, 1)) calc(37px * var(--adv-zoom, 1)),
+      calc(53px * var(--adv-zoom, 1)) calc(53px * var(--adv-zoom, 1)),
+      calc(140px * var(--adv-zoom, 1)) calc(140px * var(--adv-zoom, 1));
+    background-position:
+      var(--adv-px, 0px) var(--adv-py, 0px),
+      calc(var(--adv-px, 0px) + 9px * var(--adv-zoom, 1)) calc(var(--adv-py, 0px) + 13px * var(--adv-zoom, 1)),
+      calc(var(--adv-px, 0px) + 19px * var(--adv-zoom, 1)) calc(var(--adv-py, 0px) + 5px * var(--adv-zoom, 1)),
+      var(--adv-px, 0px) var(--adv-py, 0px);
+  }
+}

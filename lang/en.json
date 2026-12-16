@@ -1,0 +1,63 @@
+{
+  "TYPES": {
+    "JournalEntryPage": {
+      "alem-do-veu.board": "Investigation Board"
+    }
+  },
+  "ALEM_DO_VEU": {
+    "DefaultJournalName": "Beyond the Veil — Boards",
+    "DefaultGroupBoardName": "Investigation Board",
+    "DefaultPersonalBoardName": "{user}'s Board",
+    "DefaultBackstageBoardName": "Backstage (Hidden)",
+    "Controls": {
+      "OpenBoard": "Open Beyond the Veil (Investigation Board)"
+    },
+    "Sheet": {
+      "Label": "Investigation Board (Beyond the Veil)",
+      "OpenBoard": "Open board"
+    },
+    "Scope": {
+      "group": "Group",
+      "personal": "Personal",
+      "backstage": "Backstage (GM)"
+    },
+    "Theme": {
+      "cork": "Noir corkboard",
+      "kult": "KULT — Beyond the Veil"
+    },
+    "Legend": {
+      "confirmed": "Confirmed",
+      "suspicion": "Suspicion",
+      "contradiction": "Contradiction"
+    },
+    "Toolbar": {
+      "NodesTooltip": "Cards on board",
+      "LinksTooltip": "Connected strings",
+      "ZoomIn": "Zoom in",
+      "ZoomOut": "Zoom out",
+      "ResetZoom": "Reset zoom (100%)",
+      "Fit": "Fit to board"
+    },
+    "Board": {
+      "FIELDS": {
+        "scope": {
+          "label": "Board scope",
+          "hint": "Group boards are shared; backstage boards are visible only to the GM."
+        },
+        "theme": {
+          "label": "Visual theme",
+          "hint": "Background and polaroid styling for this board."
+        },
+        "backstage": {
+          "label": "Backstage page",
+          "hint": "UUID of a GM-only page that holds hidden cards for this board."
+        }
+      }
+    },
+    "Notify": {
+      "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
+      "DocumentNotFound": "The document linked to this card no longer exists.",
+      "NoPermission": "You do not have permission to open the document linked to this card."
+    }
+  }
+}

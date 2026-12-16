@@ -1,0 +1,46 @@
+# Cria uma release instalável no Foundry a cada tag vX.Y.Z:
+#   - module.json (manifesto, sempre em releases/latest/download/module.json)
+#   - alem-do-veu.zip (download da versão)
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Testes
+        run: node --test tools/test.mjs
+
+      - name: Preparar manifesto e notas
+        run: node tools/release-prep.mjs "${GITHUB_REF_NAME#v}" "${GITHUB_REPOSITORY}"
+
+      - name: Empacotar o módulo
+        run: |
+          mkdir -p package
+          cp -r module.json scripts styles templates lang README.md CHANGELOG.md package/
+          if [ -d assets ]; then cp -r assets package/; fi
+          cd package
+          zip -r ../alem-do-veu.zip .
+          cd ..
+          unzip -l alem-do-veu.zip | tail -n 3
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Além do Véu ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: |
+            module.json
+            alem-do-veu.zip

@@ -1,0 +1,29 @@
+@layer alem-do-veu {
+  /* Tema KULT (base; efeitos de Ilusão rachando e manchas entram na Fase 4). */
+  .adv-stage[data-theme="kult"] {
+    background-color: #191314;
+    background-image:
+      radial-gradient(rgba(140, 20, 26, 0.16) 1.2px, transparent 2px),
+      radial-gradient(rgba(220, 195, 175, 0.06) 1px, transparent 1.8px),
+      repeating-linear-gradient(
+        125deg,
+        rgba(120, 18, 24, 0.04) 0 18px,
+        rgba(0, 0, 0, 0.14) 18px 36px
+      );
+    background-size:
+      calc(31px * var(--adv-zoom, 1)) calc(31px * var(--adv-zoom, 1)),
+      calc(47px * var(--adv-zoom, 1)) calc(47px * var(--adv-zoom, 1)),
+      calc(160px * var(--adv-zoom, 1)) calc(160px * var(--adv-zoom, 1));
+    background-position:
+      var(--adv-px, 0px) var(--adv-py, 0px),
+      calc(var(--adv-px, 0px) + 14px * var(--adv-zoom, 1)) calc(var(--adv-py, 0px) + 7px * var(--adv-zoom, 1)),
+      var(--adv-px, 0px) var(--adv-py, 0px);
+  }
+
+  .adv-stage[data-theme="kult"] .adv-node.adv-polaroid {
+    background: #ddd2c0;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.6),
+      0 10px 24px rgba(0, 0, 0, 0.72);
+  }
+}

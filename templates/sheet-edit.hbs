@@ -1,0 +1,14 @@
+<section class="adv-sheet-edit">
+  {{formGroup systemFields.scope value=systemSource.scope localize=true}}
+  {{formGroup systemFields.theme value=systemSource.theme localize=true}}
+  {{#if isGM}}
+    {{formGroup systemFields.backstage value=systemSource.backstage}}
+  {{/if}}
+
+  <div class="adv-sheet-edit-actions">
+    <button type="button" class="adv-open-btn" data-action="openBoard">
+      <i class="fa-solid fa-up-right-from-square"></i>
+      {{localize "ALEM_DO_VEU.Sheet.OpenBoard"}}
+    </button>
+  </div>
+</section>

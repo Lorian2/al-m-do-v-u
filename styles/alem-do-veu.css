@@ -1,0 +1,294 @@
+@import url("./themes/cork.css");
+@import url("./themes/kult.css");
+
+@layer alem-do-veu {
+  /* ---------------------------------------- */
+  /*  Janela principal (BoardApp)             */
+  /* ---------------------------------------- */
+  .alem-do-veu.adv-board-app .adv-board-content {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+    gap: 0;
+    background: #14110f;
+  }
+
+  .alem-do-veu .adv-toolbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 10px;
+    background: #1a1614;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e4dcd1;
+    font-size: 13px;
+    user-select: none;
+  }
+
+  .alem-do-veu .adv-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .alem-do-veu .adv-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #c9bfb2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alem-do-veu .adv-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #ece4d8;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .alem-do-veu .adv-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .alem-do-veu .adv-zoom-label {
+    min-width: 48px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------------------------------------- */
+  /*  Palco (pan + zoom + fundo)              */
+  /* ---------------------------------------- */
+  .adv-stage-host {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+    outline: none;
+  }
+
+  .adv-stage {
+    --adv-zoom: 1;
+    --adv-px: 0px;
+    --adv-py: 0px;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .adv-stage.adv-panning {
+    cursor: grabbing;
+  }
+
+  /* Vinheta suave de quadro de investigação */
+  .adv-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.62);
+    z-index: 30;
+  }
+
+  .adv-world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }
+
+  .adv-nodes {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 10;
+  }
+
+  /* ---------------------------------------- */
+  /*  Cartão Polaroid                         */
+  /* ---------------------------------------- */
+  .adv-node.adv-polaroid {
+    position: absolute;
+    margin: 0;
+    width: 180px;
+    min-height: 214px;
+    padding: 10px 10px 14px;
+    box-sizing: border-box;
+    background: #f4efe4;
+    color: #201b16;
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 8px 18px rgba(0, 0, 0, 0.45);
+    /* Pivô no ponto exato do alfinete (POLAROID.pin) para o fio não sair do lugar ao girar. */
+    transform: rotate(var(--adv-rot, 0deg));
+    transform-origin: 90px 12px;
+    cursor: default;
+  }
+
+  .adv-node.adv-polaroid.adv-linked-doc {
+    cursor: pointer;
+  }
+
+  .adv-node.adv-polaroid .adv-photo {
+    width: 160px;
+    height: 160px;
+    background: #1a1816;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  }
+
+  .adv-node.adv-polaroid .adv-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: contrast(1.04) saturate(0.92);
+  }
+
+  .adv-node.adv-polaroid.adv-missing .adv-photo img {
+    object-fit: contain;
+    padding: 24px;
+    box-sizing: border-box;
+    opacity: 0.45;
+  }
+
+  .adv-node.adv-polaroid figcaption {
+    margin-top: 8px;
+    min-height: 22px;
+    font-family: "Segoe Script", "Bradley Hand", "Comic Sans MS", cursive;
+    font-size: 13px;
+    line-height: 1.25;
+    text-align: center;
+    color: #241d16;
+    word-break: break-word;
+  }
+
+  /* Alfinete no topo da polaroid (centro em x=90, y=12) */
+  .adv-node .adv-pin {
+    position: absolute;
+    left: 90px;
+    top: 12px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.65) 0%, var(--adv-pin, #b3121b) 38%, #2a0608 100%);
+    box-shadow:
+      0 2px 3px rgba(0, 0, 0, 0.65),
+      0 4px 6px rgba(0, 0, 0, 0.35);
+    z-index: 25;
+  }
+
+  /* ---------------------------------------- */
+  /*  Fios (SVG)                              */
+  /* ---------------------------------------- */
+  svg.adv-strings {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  svg.adv-strings path.adv-string {
+    fill: none;
+    stroke: var(--adv-string, #b3121b);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.48));
+  }
+
+  /* ---------------------------------------- */
+  /*  Ficha da página no Diário               */
+  /* ---------------------------------------- */
+  .alem-do-veu.adv-sheet-view .adv-sheet-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 28px 20px;
+    border-radius: 6px;
+    border: 1px solid rgba(180, 140, 95, 0.35);
+    background:
+      radial-gradient(circle at 50% 35%, rgba(120, 82, 48, 0.35), rgba(20, 14, 10, 0.85)),
+      #2a1d14;
+    color: #efe7dc;
+    text-align: center;
+  }
+
+  .alem-do-veu.adv-sheet-view[data-theme="kult"] .adv-sheet-card {
+    border-color: rgba(160, 28, 36, 0.45);
+    background:
+      radial-gradient(circle at 50% 35%, rgba(92, 16, 22, 0.35), rgba(10, 8, 9, 0.94)),
+      #141012;
+  }
+
+  .alem-do-veu .adv-sheet-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .alem-do-veu .adv-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+  }
+
+  .alem-do-veu .adv-open-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: 1px solid #c5343c;
+    background: #8f161d;
+    color: #fff5f2;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+
+  .alem-do-veu .adv-open-btn:hover {
+    background: #b31c25;
+  }
+
+  .alem-do-veu .adv-sheet-edit-actions {
+    margin-top: 12px;
+    display: flex;
+    justify-content: flex-end;
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "TYPES": {
+    "JournalEntryPage": {
+      "alem-do-veu.board": "Quadro de Investigação"
+    }
+  },
+  "ALEM_DO_VEU": {
+    "DefaultJournalName": "Além do Véu — Quadros",
+    "DefaultGroupBoardName": "Quadro da Investigação",
+    "DefaultPersonalBoardName": "Quadro de {user}",
+    "DefaultBackstageBoardName": "Bastidores (Ocultos)",
+    "Controls": {
+      "OpenBoard": "Abrir Além do Véu (Quadro de Investigação)"
+    },
+    "Sheet": {
+      "Label": "Quadro de Investigação (Além do Véu)",
+      "OpenBoard": "Abrir quadro"
+    },
+    "Scope": {
+      "group": "Grupo",
+      "personal": "Pessoal",
+      "backstage": "Bastidores (Mestre)"
+    },
+    "Theme": {
+      "cork": "Cortiça noir",
+      "kult": "KULT — Além do Véu"
+    },
+    "Legend": {
+      "confirmed": "Confirmado",
+      "suspicion": "Suspeita",
+      "contradiction": "Contradição"
+    },
+    "Toolbar": {
+      "NodesTooltip": "Cartões no quadro",
+      "LinksTooltip": "Fios ligados",
+      "ZoomIn": "Aproximar",
+      "ZoomOut": "Afastar",
+      "ResetZoom": "Zoom 100%",
+      "Fit": "Enquadrar tudo"
+    },
+    "Board": {
+      "FIELDS": {
+        "scope": {
+          "label": "Tipo de quadro",
+          "hint": "Quadros de grupo são compartilhados; bastidores ficam visíveis só ao Mestre."
+        },
+        "theme": {
+          "label": "Tema visual",
+          "hint": "Aparência do fundo e das polaroids deste quadro."
+        },
+        "backstage": {
+          "label": "Página de bastidores",
+          "hint": "UUID de uma página só do Mestre onde ficam os cartões ocultos deste quadro."
+        }
+      }
+    },
+    "Notify": {
+      "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
+      "DocumentNotFound": "O documento ligado a este cartão não existe mais.",
+      "NoPermission": "Você não tem permissão para abrir o documento ligado a este cartão."
+    }
+  }
+}

@@ -1,0 +1,149 @@
+/**
+ * Testes unitários (Node 22+) para a matemática do quadro, manifesto, traduções e templates.
+ * Uso: node --test tools/test.mjs
+ */
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { BOARD_TYPE, DEFAULT_LEGEND, MODULE_ID, POLAROID } from "../scripts/constants.mjs";
+import {
+  ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld, wheelFactor, worldToScreen, zoomAt
+} from "../scripts/render/viewport.mjs";
+import { dashArray, pinPoint, stringMidpoint, stringPath } from "../scripts/render/strings.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function walk(dir, ext) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, ext));
+    else if (full.endsWith(ext)) out.push(full);
+  }
+  return out;
+}
+
+function flattenKeys(obj, prefix = "") {
+  const keys = [];
+  for (const [k, v] of Object.entries(obj)) {
+    const p = prefix ? `${prefix}.${k}` : k;
+    if (v && typeof v === "object" && !Array.isArray(v)) keys.push(...flattenKeys(v, p));
+    else keys.push(p);
+  }
+  return keys.sort();
+}
+
+test("viewport: clampZoom limita entre ZOOM_MIN e ZOOM_MAX e trata NaN", () => {
+  assert.equal(clampZoom(0.01), ZOOM_MIN);
+  assert.equal(clampZoom(99), ZOOM_MAX);
+  assert.equal(clampZoom(1.5), 1.5);
+  assert.equal(clampZoom(Number.NaN), 1);
+  assert.equal(clampZoom(Number.POSITIVE_INFINITY), 1);
+});
+
+test("viewport: screenToWorld e worldToScreen são inversos", () => {
+  const view = { x: 240, y: -85, zoom: 1.75 };
+  const w = screenToWorld(view, 512, 300);
+  const s = worldToScreen(view, w.x, w.y);
+  assert.ok(Math.abs(s.x - 512) < 1e-9);
+  assert.ok(Math.abs(s.y - 300) < 1e-9);
+});
+
+test("viewport: zoomAt mantém parado o ponto sob o cursor", () => {
+  const view = { x: 120, y: 80, zoom: 1 };
+  const cursor = { x: 430, y: 290 };
+  const before = screenToWorld(view, cursor.x, cursor.y);
+  const next = zoomAt(view, cursor.x, cursor.y, 1.5);
+  const after = screenToWorld(next, cursor.x, cursor.y);
+  assert.ok(Math.abs(after.x - before.x) < 1e-9);
+  assert.ok(Math.abs(after.y - before.y) < 1e-9);
+  assert.equal(next.zoom, 1.5);
+});
+
+test("viewport: wheelFactor aproxima com delta negativo e afasta com positivo", () => {
+  assert.ok(wheelFactor(-100) > 1);
+  assert.ok(wheelFactor(100) < 1);
+  assert.equal(wheelFactor(0), 1);
+  // Passo gigante fica limitado
+  assert.equal(wheelFactor(-10000), wheelFactor(-240));
+  assert.equal(wheelFactor(10000), wheelFactor(240));
+});
+
+test("viewport: nodesBounds e fitView centralizam cartões e quadro vazio", () => {
+  assert.equal(nodesBounds([], POLAROID), null);
+  const empty = fitView(null, 1000, 600);
+  assert.deepEqual(empty, { x: 500, y: 300, zoom: 1 });
+
+  const bounds = nodesBounds([{ x: 0, y: 0 }, { x: 500, y: 300 }], POLAROID);
+  assert.deepEqual(bounds, { x: 0, y: 0, width: 500 + POLAROID.width, height: 300 + POLAROID.height });
+
+  const fitted = fitView(bounds, 1000, 700);
+  // O centro do retângulo dos cartões vai para o centro da tela
+  const center = worldToScreen(fitted, bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  assert.ok(Math.abs(center.x - 500) < 1e-6);
+  assert.ok(Math.abs(center.y - 350) < 1e-6);
+});
+
+test("viewport: isView valida formatos", () => {
+  assert.equal(isView({ x: 0, y: -10, zoom: 1 }), true);
+  assert.equal(isView({ x: 0, y: 0, zoom: 0 }), false);
+  assert.equal(isView({ x: Number.NaN, y: 0, zoom: 1 }), false);
+  assert.equal(isView(null), false);
+});
+
+test("strings: pinPoint, stringPath, stringMidpoint e dashArray", () => {
+  const a = pinPoint({ x: 100, y: 200 });
+  const b = pinPoint({ x: 400, y: 200 });
+  assert.deepEqual(a, { x: 100 + POLAROID.pin.x, y: 200 + POLAROID.pin.y });
+  const d = stringPath(a, b);
+  assert.match(d, /^M [\d.-]+ [\d.-]+ Q [\d.-]+ [\d.-]+ [\d.-]+ [\d.-]+$/);
+  const mid = stringMidpoint(a, b);
+  assert.equal(mid.x, (a.x + b.x) / 2);
+  // Barriga para baixo (y maior que a linha reta)
+  assert.ok(mid.y > a.y);
+  assert.equal(dashArray("solid"), "");
+  assert.equal(dashArray("dashed"), "12 8");
+  assert.equal(dashArray("dotted"), "2 7");
+});
+
+test("manifesto: estrutura válida para Foundry V14", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "module.json"), "utf8"));
+  assert.equal(manifest.id, MODULE_ID);
+  assert.equal(manifest.socket, true);
+  assert.ok(manifest.documentTypes?.JournalEntryPage?.board);
+  assert.equal(`${manifest.id}.board`, BOARD_TYPE);
+  for (const rel of [...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(l => l.path)]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Falta arquivo declarado no module.json: ${rel}`);
+  }
+});
+
+test("traduções: pt-BR e en têm exatamente as mesmas chaves e cobrem a legenda padrão", () => {
+  const pt = JSON.parse(fs.readFileSync(path.join(ROOT, "lang/pt-BR.json"), "utf8"));
+  const en = JSON.parse(fs.readFileSync(path.join(ROOT, "lang/en.json"), "utf8"));
+  assert.deepEqual(flattenKeys(pt), flattenKeys(en));
+  assert.ok(pt.TYPES?.JournalEntryPage?.[BOARD_TYPE]);
+  for (const key of Object.keys(DEFAULT_LEGEND)) {
+    assert.ok(pt.ALEM_DO_VEU?.Legend?.[key], `Falta tradução pt-BR da legenda: ${key}`);
+  }
+});
+
+test("scripts: todos os .mjs passam na verificação de sintaxe do Node", () => {
+  const files = walk(path.join(ROOT, "scripts"), ".mjs");
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
+  }
+});
+
+test("templates: cada template tem exatamente um elemento raiz", () => {
+  const files = walk(path.join(ROOT, "templates"), ".hbs");
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const raw = fs.readFileSync(file, "utf8").replace(/\{\{!--[\s\S]*?--\}\}/g, "").trim();
+    assert.ok(raw.startsWith("<") && raw.endsWith(">"), `Template sem elemento raiz único: ${path.basename(file)}`);
+  }
+});
