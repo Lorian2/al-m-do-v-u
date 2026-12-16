@@ -4,14 +4,15 @@
  * Para o Mestre, mescla automaticamente a página de bastidores (cartões e fios ocultos).
  */
 import { BOARD_TYPE, MODULE_ID } from "../constants.mjs";
-import { centeredPolaroidPos, extractDocumentCard, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
+import { centeredCardPos, extractDocumentCard, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
 import {
-  addLink, addPolaroid, deleteLink, deleteNode, getBackstagePage,
-  hideNode, moveNode, revealAllBackstage, revealNode, setTheme
+  addLink, addPolaroid, deleteLink, deleteNodes, getBackstagePage,
+  hideNode, moveNodes, revealAllBackstage, revealNode, setTheme
 } from "../data/board-store.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
 import { bindBoardPresence } from "../net/socket.mjs";
 import { promptProjectBoard } from "../scene/layer.mjs";
+import { exportBoardToPng } from "../render/export-png.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
 import { isView } from "../render/viewport.mjs";
@@ -33,13 +34,16 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     position: { width: 1160, height: 740 },
     actions: {
       createBoard: BoardApp.#onCreateBoard,
-      addPolaroid: BoardApp.#onAddPolaroid,
+      addCard: BoardApp.#onAddCard,
+      addPolaroid: BoardApp.#onAddCard,
       suggestPolaroid: BoardApp.#onSuggestPolaroid,
       toggleHiddenMode: BoardApp.#onToggleHiddenMode,
       toggleBackstageVisible: BoardApp.#onToggleBackstageVisible,
       revealAll: BoardApp.#onRevealAll,
       projectScene: BoardApp.#onProjectScene,
       toggleTheme: BoardApp.#onToggleTheme,
+      toggleFocus: BoardApp.#onToggleFocus,
+      exportPng: BoardApp.#onExportPng,
       editSelected: BoardApp.#onEditSelected,
       deleteSelected: BoardApp.#onDeleteSelected,
       selectLinkType: BoardApp.#onSelectLinkType,
@@ -89,6 +93,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.hiddenMode = false;
     /** Mestre: exibir cartões/fios dos bastidores sobrepostos ao quadro. */
     this.showBackstage = true;
+    this.searchQuery = "";
+    this.focusMode = false;
     this._hooks = [];
     this._presenceAbort = null;
     this._saveTimer = null;
@@ -124,7 +130,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const system = this.page.system;
     const merged = this.mergedData();
     const activeType = this.currentLinkType;
-    const sel = this.renderer?.selection ?? { kind: null, id: null };
+    const sel = this.renderer?.selection ?? { kind: null, id: null, ids: [] };
     const canEdit = this.page.isOwner;
     const canCreateBoard = game.user.isGM || game.settings.get(MODULE_ID, "allowPersonalBoards");
     const boards = listBoards().map(p => ({
@@ -149,7 +155,11 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isKult: system.theme === "kult",
       nodeCount: system.nodeCount,
       linkCount: system.linkCount,
-      hasSelection: !!sel.id,
+      hasSelection: sel.ids.length > 0,
+      canEditSelected: sel.ids.length === 1,
+      multiSelectionCount: sel.ids.length > 1 ? sel.ids.length : 0,
+      searchQuery: this.searchQuery,
+      focusMode: this.focusMode,
       zoomLabel: this.#zoomLabel(),
       legendItems: sortedLegendEntries(system.legend).map(([key, entry]) => ({
         key,
@@ -188,7 +198,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async _onRender(context, options) {
     await super._onRender(context, options);
 
-    // Seletor de quadros na barra (re-anexado a cada renderização da parte toolbar)
+    // Seletor de quadros e campo de busca na barra (re-anexados a cada renderização da parte toolbar)
     const switcher = this.element.querySelector("[data-board-select]");
     if (switcher && !switcher.dataset.bound) {
       switcher.dataset.bound = "1";
@@ -197,6 +207,26 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
         if (!next || next === this.page) return;
         BoardApp.open(next);
         await this.close();
+      });
+    }
+
+    const searchInput = this.element.querySelector("[data-search-input]");
+    if (searchInput && !searchInput.dataset.bound) {
+      searchInput.dataset.bound = "1";
+      searchInput.addEventListener("input", () => {
+        this.searchQuery = searchInput.value;
+        this.renderer?.setSearchQuery(this.searchQuery);
+      });
+      searchInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          const res = this.renderer?.setSearchQuery(searchInput.value);
+          if (res?.matchNodeIds?.length) this.renderer.fit(res.matchNodeIds);
+        } else if (event.key === "Escape") {
+          searchInput.value = "";
+          this.searchQuery = "";
+          this.renderer?.setSearchQuery("");
+        }
       });
     }
 
@@ -251,14 +281,14 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const r = this.renderer;
     r.addEventListener("viewchange", () => this.#onViewChange());
     r.addEventListener("selectionchange", () => this.render({ parts: ["toolbar"] }));
-    r.addEventListener("nodemove", async e => {
-      await moveNode(this.page, e.detail.id, e.detail.x, e.detail.y);
+    r.addEventListener("nodesmove", async e => {
+      await moveNodes(this.page, e.detail.positions);
     });
     r.addEventListener("nodeedit", e => {
       NodeEditor.open(this.page, { nodeId: e.detail.id });
     });
-    r.addEventListener("nodedelete", async e => {
-      await deleteNode(this.page, e.detail.id);
+    r.addEventListener("nodesdelete", async e => {
+      await deleteNodes(this.page, e.detail.ids);
     });
     r.addEventListener("nodereveal", async e => {
       await revealNode(this.page, e.detail.id);
@@ -307,7 +337,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
     if (!card) return;
 
-    const pos = centeredPolaroidPos(world.x, world.y);
+    const pos = centeredCardPos(world.x, world.y, "polaroid");
     if (!this.page.isOwner) {
       // Jogador Observador: abre o editor em modo sugestão preenchido com o documento solto
       NodeEditor.open(this.page, { position: pos, suggest: true, initial: card });
@@ -430,11 +460,13 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  static #onAddPolaroid() {
+  static #onAddCard(event, target) {
     if (!this.page.isOwner || !this.renderer) return;
+    const kind = target?.dataset?.kind || "polaroid";
     const center = this.renderer.viewportCenter();
     NodeEditor.open(this.page, {
-      position: centeredPolaroidPos(center.x, center.y),
+      kind,
+      position: centeredCardPos(center.x, center.y, kind),
       hidden: this.canUseBackstage && this.hiddenMode
     });
   }
@@ -443,7 +475,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this.renderer) return;
     const center = this.renderer.viewportCenter();
     NodeEditor.open(this.page, {
-      position: centeredPolaroidPos(center.x, center.y),
+      kind: "polaroid",
+      position: centeredCardPos(center.x, center.y, "polaroid"),
       suggest: true
     });
   }
@@ -488,18 +521,29 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await promptProjectBoard(canvas.scene, this.page);
   }
 
+  static #onToggleFocus() {
+    this.focusMode = !this.focusMode;
+    this.renderer?.setFocusMode(this.focusMode);
+    this.render({ parts: ["toolbar"] });
+  }
+
+  static async #onExportPng() {
+    const res = await exportBoardToPng(this.page.system, this.page.name);
+    if (res) ui.notifications.info(game.i18n.format("ALEM_DO_VEU.Notify.ExportedPng", { file: res.filename }));
+  }
+
   static #onEditSelected() {
     if (!this.page.isOwner || !this.renderer) return;
-    const { kind, id } = this.renderer.selection;
-    if (kind === "node" && id) NodeEditor.open(this.page, { nodeId: id });
-    else if (kind === "link" && id) LinkEditor.open(this.page, id);
+    const sel = this.renderer.selection;
+    if (sel.kind === "node" && sel.ids.length === 1) NodeEditor.open(this.page, { nodeId: sel.id });
+    else if (sel.kind === "link" && sel.id) LinkEditor.open(this.page, sel.id);
   }
 
   static async #onDeleteSelected() {
     if (!this.page.isOwner || !this.renderer) return;
-    const { kind, id } = this.renderer.selection;
-    if (kind === "node" && id) await deleteNode(this.page, id);
-    else if (kind === "link" && id) await deleteLink(this.page, id);
+    const sel = this.renderer.selection;
+    if (sel.kind === "node" && sel.ids.length) await deleteNodes(this.page, sel.ids);
+    else if (sel.kind === "link" && sel.id) await deleteLink(this.page, sel.id);
   }
 
   static #onSelectLinkType(event, target) {

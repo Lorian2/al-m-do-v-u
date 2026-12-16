@@ -1,11 +1,12 @@
 /**
  * Geometria dos fios. Funções puras, testadas no Node.
  */
-import { POLAROID } from "../constants.mjs";
+import { cardMetricsOf } from "../constants.mjs";
 
 /** Ponto do alfinete de um cartão, em unidades do quadro. */
 export function pinPoint(node) {
-  return { x: node.x + POLAROID.pin.x, y: node.y + POLAROID.pin.y };
+  const m = cardMetricsOf(node?.kind);
+  return { x: node.x + m.pin.x, y: node.y + m.pin.y };
 }
 
 /**

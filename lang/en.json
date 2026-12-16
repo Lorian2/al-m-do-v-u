@@ -46,7 +46,13 @@
     },
     "Hints": {
       "PinDrag": "Drag onto another card to connect a string",
-      "BoardUsage": "Drag pins to tie strings · Alt+Click to ping · Drop documents from sidebar"
+      "BoardUsage": "Drag pins for strings · Shift+Drag to multi-select · Alt+Click to ping"
+    },
+    "CardKind": {
+      "polaroid": "Polaroid",
+      "note": "Post-it",
+      "clipping": "Clipping",
+      "question": "Hypothesis"
     },
     "Presence": {
       "PingCard": "Ping this card for everyone"
@@ -55,7 +61,13 @@
       "SelectBoard": "Select board",
       "NewBoard": "Create new board",
       "AddPolaroid": "Polaroid",
-      "AddPolaroidTooltip": "Add a new polaroid to the board",
+      "AddPolaroidTooltip": "Add a new polaroid",
+      "AddNoteTooltip": "Add a sticky note",
+      "AddClippingTooltip": "Add a newspaper / document clipping",
+      "AddQuestionTooltip": "Add a central question / hypothesis",
+      "SearchPlaceholder": "Search clues...",
+      "FocusTooltip": "Focus on selected card and its direct connections",
+      "ExportPngTooltip": "Export public board to PNG",
       "SuggestPolaroid": "Suggest",
       "SuggestPolaroidTooltip": "Suggest a polaroid for the GM to add to this board",
       "ToggleTheme": "Toggle theme (Noir corkboard / KULT)",
@@ -134,13 +146,37 @@
       "ResizeHandle": "Drag to resize"
     },
     "NodeEditor": {
-      "CreateTitle": "New Polaroid",
-      "EditTitle": "Edit Polaroid",
-      "SuggestTitle": "Suggest Polaroid",
+      "CreateTitle": "New Card",
+      "EditTitle": "Edit Card",
+      "SuggestTitle": "Suggest Card",
       "SendSuggestion": "Send suggestion",
       "Image": "Image",
-      "Caption": "Caption",
-      "CaptionPlaceholder": "Who, where, or what was found...",
+      "CaptionLabel": {
+        "polaroid": "Caption",
+        "note": "Title (optional)",
+        "clipping": "Headline / Header",
+        "question": "Question / Hypothesis"
+      },
+      "CaptionPlaceholder": {
+        "polaroid": "Who, where, or what was found...",
+        "note": "e.g. Reminder, timestamp...",
+        "clipping": "e.g. Disappearance on Ash Street",
+        "question": "Who is behind the cult?"
+      },
+      "BodyLabel": {
+        "polaroid": "Notes",
+        "note": "Note text",
+        "clipping": "Clipping text",
+        "question": "Details (optional)"
+      },
+      "BodyPlaceholder": {
+        "polaroid": "",
+        "note": "Write a quick note...",
+        "clipping": "Excerpt from report, letter, or newspaper...",
+        "question": "Theory or clues converging here..."
+      },
+      "NoteColor": "Paper color",
+      "AccentColor": "Accent color",
       "PinColor": "Pushpin",
       "Rotation": "Tilt",
       "OpenDocument": "Open linked document",
@@ -188,6 +224,7 @@
       "SuggestionRejected": "The GM declined the polaroid suggestion.",
       "PersonalBoardsDisabled": "Personal boards are disabled in this world.",
       "QueryFailed": "Could not complete GM request: {error}",
+      "ExportedPng": "Board exported as {file}.",
       "DocumentNotFound": "The document linked to this card no longer exists.",
       "NoPermission": "You do not have permission to open the document linked to this card."
     }

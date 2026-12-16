@@ -11,8 +11,8 @@ import {
   centeredPolaroidPos, extractDocumentCard, mergeBoardView, roundCoord, sortedLegendEntries
 } from "../data/board-ops.mjs";
 import {
-  addLink, addPolaroid, deleteLink, deleteNode, getBackstagePage,
-  hideNode, moveNode, revealNode
+  addLink, addPolaroid, deleteLink, deleteNodes, getBackstagePage,
+  hideNode, moveNodes, revealNode
 } from "../data/board-store.mjs";
 import { BoardApp } from "../apps/board-app.mjs";
 import { LinkEditor } from "../apps/link-editor.mjs";
@@ -220,14 +220,14 @@ class ProjectionOverlay {
     });
 
     // Eventos do renderizador -> gravação no documento do quadro (idêntico ao BoardApp!)
-    renderer.addEventListener("nodemove", async e => {
-      await moveNode(frame.page, e.detail.id, e.detail.x, e.detail.y);
+    renderer.addEventListener("nodesmove", async e => {
+      await moveNodes(frame.page, e.detail.positions);
     });
     renderer.addEventListener("nodeedit", e => {
       NodeEditor.open(frame.page, { nodeId: e.detail.id });
     });
-    renderer.addEventListener("nodedelete", async e => {
-      await deleteNode(frame.page, e.detail.id);
+    renderer.addEventListener("nodesdelete", async e => {
+      await deleteNodes(frame.page, e.detail.ids);
     });
     renderer.addEventListener("nodereveal", async e => {
       await revealNode(frame.page, e.detail.id);

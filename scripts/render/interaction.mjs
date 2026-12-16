@@ -1,26 +1,19 @@
 /**
  * Interações sobre um BoardRenderer:
- * - arrastar polaroids (com atualização dos fios em tempo real)
+ * - arrastar um ou vários cartões selecionados (com atualização dos fios em tempo real)
+ * - seleção múltipla com Shift+Clique ou Shift+Arrastar no fundo (caixa marquee)
  * - puxar fios de alfinete a alfinete
- * - selecionar, editar e excluir cartões e fios
- * - arrastar documentos/imagens para cima do quadro (drop)
- * - atalhos de teclado (Delete/Backspace, Escape)
- *
- * Não grava no Foundry diretamente: dispara eventos no `renderer` para que o dono
- * (BoardApp na janela ou projeção na cena) decida como salvar.
+ * - ping com Alt+Clique ou botão do cartão
+ * - editar e excluir cartões/fios (botões, clique duplo, botão direito, Delete)
+ * - soltar documentos da barra lateral (drop)
  */
-import { POLAROID } from "../constants.mjs";
-import { roundCoord } from "../data/board-ops.mjs";
+import { cardMetricsOf } from "../constants.mjs";
+import { nodesInRect, roundCoord } from "../data/board-ops.mjs";
 import { screenToWorld, stageScaleOf } from "./viewport.mjs";
 
 const DRAG_THRESHOLD = 3;
 
 export class BoardInteraction {
-  /**
-   * @param {import("./renderer.mjs").BoardRenderer} renderer
-   * @param {object} [options]
-   * @param {() => { color?: string, dash?: string }} [options.getActiveLinkStyle]
-   */
   constructor(renderer, { getActiveLinkStyle = () => ({ color: "#b3121b", dash: "solid" }) } = {}) {
     this.renderer = renderer;
     this.getActiveLinkStyle = getActiveLinkStyle;
@@ -51,8 +44,9 @@ export class BoardInteraction {
     const signal = this._abort.signal;
     const stage = this.stage;
 
-    let cardDrag = null;
+    let groupDrag = null;
     let pinDrag = null;
+    let marqueeDrag = null;
     let hoverTargetEl = null;
 
     const clearHoverTarget = () => {
@@ -86,11 +80,10 @@ export class BoardInteraction {
         const action = cardBtn.dataset.cardAction;
         if (action === "ping") {
           const pos = this.renderer.getNodePosition(id);
-          const x = (pos?.x ?? 0) + POLAROID.width / 2;
-          const y = (pos?.y ?? 0) + POLAROID.height / 2;
-          this.#emit("boardping", { x, y, nodeId: id });
+          const m = cardMetricsOf(card.dataset.kind);
+          this.#emit("boardping", { x: (pos?.x ?? 0) + m.width / 2, y: (pos?.y ?? 0) + m.height / 2, nodeId: id });
         } else if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
-        else if (action === "delete" && this.renderer.editable) this.#emit("nodedelete", { id });
+        else if (action === "delete" && this.renderer.editable) this.#emit("nodesdelete", { ids: [id] });
         else if (action === "reveal" && this.renderer.canHide) this.#emit("nodereveal", { id });
         else if (action === "hide" && this.renderer.canHide) this.#emit("nodehide", { id });
         else if (action === "open" && card.dataset.uuid) this.#emit("nodeopen", { id, uuid: card.dataset.uuid });
@@ -105,7 +98,7 @@ export class BoardInteraction {
         if (!fromId) return;
         event.preventDefault();
         event.stopPropagation();
-        this.renderer.select("node", fromId);
+        this.renderer.selectNode(fromId);
         pinDrag = { pointerId: event.pointerId, fromId, style: this.getActiveLinkStyle() };
         stage.setPointerCapture(event.pointerId);
         stage.classList.add("adv-linking");
@@ -113,26 +106,35 @@ export class BoardInteraction {
         return;
       }
 
-      // Arrastar cartão
+      // Selecionar / arrastar um ou vários cartões
       const card = event.target.closest?.(".adv-node");
       if (card) {
         const id = card.dataset.nodeId;
-        this.renderer.select("node", id);
+        if (event.shiftKey) {
+          this.renderer.selectNode(id, { toggle: true });
+          return;
+        }
+        if (!this.renderer.selectedNodeIds.has(id)) {
+          this.renderer.selectNode(id);
+        }
         if (!this.renderer.editable) return;
-        const pos = this.renderer.getNodePosition(id);
-        if (!pos) return;
+
+        // Prepara arrasto em grupo para todos os cartões selecionados
+        const origins = new Map();
+        for (const sid of this.renderer.selectedNodeIds) {
+          const pos = this.renderer.getNodePosition(sid);
+          if (pos) origins.set(sid, { x: pos.x, y: pos.y });
+        }
+        if (!origins.size) return;
         event.preventDefault();
         event.stopPropagation();
-        cardDrag = {
+        groupDrag = {
           pointerId: event.pointerId,
-          id,
-          el: card,
+          primaryId: id,
           sx: event.clientX,
           sy: event.clientY,
-          nx: pos.x,
-          ny: pos.y,
-          cx: pos.x,
-          cy: pos.y,
+          origins,
+          current: {},
           moved: false
         };
         stage.setPointerCapture(event.pointerId);
@@ -143,7 +145,18 @@ export class BoardInteraction {
       const linkEl = event.target.closest?.(".adv-string-group, .adv-link-label");
       if (linkEl) {
         event.stopPropagation();
-        this.renderer.select("link", linkEl.dataset.linkId);
+        this.renderer.selectLink(linkEl.dataset.linkId);
+        return;
+      }
+
+      // Shift + Arrastar no fundo vazio desenha caixa de seleção múltipla (marquee)
+      if (event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        const start = this.#clientToWorld(event.clientX, event.clientY);
+        marqueeDrag = { pointerId: event.pointerId, x1: start.x, y1: start.y, x2: start.x, y2: start.y };
+        stage.setPointerCapture(event.pointerId);
+        this.renderer.setMarquee(marqueeDrag);
         return;
       }
 
@@ -153,24 +166,37 @@ export class BoardInteraction {
 
     /* ---------- Pointer Move ---------- */
     stage.addEventListener("pointermove", event => {
-      // Informa posição do cursor em coordenadas do quadro para presença ao vivo (socket)
       const cursorWorld = this.#clientToWorld(event.clientX, event.clientY);
       this.#emit("cursormove", { x: cursorWorld.x, y: cursorWorld.y });
 
-      if (cardDrag && event.pointerId === cardDrag.pointerId) {
-        const dx = event.clientX - cardDrag.sx;
-        const dy = event.clientY - cardDrag.sy;
-        if (!cardDrag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-        if (!cardDrag.moved) {
-          cardDrag.moved = true;
-          cardDrag.el.classList.add("adv-dragging");
-          this.#emit("nodehold", { id: cardDrag.id });
+      if (groupDrag && event.pointerId === groupDrag.pointerId) {
+        const dx = event.clientX - groupDrag.sx;
+        const dy = event.clientY - groupDrag.sy;
+        if (!groupDrag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        if (!groupDrag.moved) {
+          groupDrag.moved = true;
+          for (const sid of groupDrag.origins.keys()) {
+            this.renderer.nodeEls.get(sid)?.classList.add("adv-dragging");
+          }
+          this.#emit("nodehold", { id: groupDrag.primaryId });
         }
         const zoom = this.renderer.view.zoom;
         const scale = this.#stageScale();
-        cardDrag.cx = roundCoord(cardDrag.nx + dx / (zoom * scale.x));
-        cardDrag.cy = roundCoord(cardDrag.ny + dy / (zoom * scale.y));
-        this.renderer.setNodePosition(cardDrag.id, cardDrag.cx, cardDrag.cy);
+        const wdx = dx / (zoom * scale.x);
+        const wdy = dy / (zoom * scale.y);
+        const nextPositions = {};
+        for (const [sid, orig] of groupDrag.origins) {
+          nextPositions[sid] = { x: roundCoord(orig.x + wdx), y: roundCoord(orig.y + wdy) };
+        }
+        groupDrag.current = nextPositions;
+        this.renderer.setNodesPositions(nextPositions);
+        return;
+      }
+
+      if (marqueeDrag && event.pointerId === marqueeDrag.pointerId) {
+        marqueeDrag.x2 = cursorWorld.x;
+        marqueeDrag.y2 = cursorWorld.y;
+        this.renderer.setMarquee(marqueeDrag);
         return;
       }
 
@@ -193,17 +219,30 @@ export class BoardInteraction {
 
     /* ---------- Pointer Up / Cancel ---------- */
     const finishPointer = (event, cancelled = false) => {
-      if (cardDrag && event.pointerId === cardDrag.pointerId) {
-        const drag = cardDrag;
-        cardDrag = null;
-        drag.el.classList.remove("adv-dragging");
+      if (groupDrag && event.pointerId === groupDrag.pointerId) {
+        const drag = groupDrag;
+        groupDrag = null;
+        for (const sid of drag.origins.keys()) {
+          this.renderer.nodeEls.get(sid)?.classList.remove("adv-dragging");
+        }
         if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
         if (drag.moved) this.#emit("nodehold", { id: null });
         if (drag.moved && !cancelled) {
-          this.#emit("nodemove", { id: drag.id, x: drag.cx, y: drag.cy });
+          this.#emit("nodesmove", { positions: drag.current });
         } else if (drag.moved && cancelled) {
-          this.renderer.clearLivePosition(drag.id);
+          this.renderer.clearLivePositions();
           if (this.renderer.data) this.renderer.sync(this.renderer.data);
+        }
+      }
+
+      if (marqueeDrag && event.pointerId === marqueeDrag.pointerId) {
+        const rect = marqueeDrag;
+        marqueeDrag = null;
+        this.renderer.clearMarquee();
+        if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+        if (!cancelled && this.renderer.data) {
+          const hits = nodesInRect(this.renderer.data.nodes, rect);
+          this.renderer.selectNodes(hits);
         }
       }
 
@@ -247,14 +286,14 @@ export class BoardInteraction {
       const card = event.target.closest?.(".adv-node");
       if (card) {
         event.preventDefault();
-        this.renderer.select("node", card.dataset.nodeId);
+        this.renderer.selectNode(card.dataset.nodeId);
         this.#emit("nodeedit", { id: card.dataset.nodeId });
         return;
       }
       const linkEl = event.target.closest?.(".adv-string-group, .adv-link-label");
       if (linkEl) {
         event.preventDefault();
-        this.renderer.select("link", linkEl.dataset.linkId);
+        this.renderer.selectLink(linkEl.dataset.linkId);
         this.#emit("linkedit", { id: linkEl.dataset.linkId });
       }
     }, { signal });
@@ -288,11 +327,11 @@ export class BoardInteraction {
         return;
       }
       if ((event.key === "Delete" || event.key === "Backspace") && this.renderer.editable) {
-        const { kind, id } = this.renderer.selection;
-        if (!id) return;
+        const sel = this.renderer.selection;
+        if (!sel.ids.length) return;
         event.preventDefault();
-        if (kind === "node") this.#emit("nodedelete", { id });
-        else if (kind === "link") this.#emit("linkdelete", { id });
+        if (sel.kind === "node") this.#emit("nodesdelete", { ids: sel.ids });
+        else if (sel.kind === "link") this.#emit("linkdelete", { id: sel.id });
       }
     }, { signal });
   }

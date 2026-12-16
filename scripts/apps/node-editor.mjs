@@ -1,26 +1,35 @@
 /**
- * Janela para criar, editar ou sugerir uma Polaroid
- * (imagem, legenda, cor do alfinete, inclinação, documento ligado e visibilidade nos bastidores).
+ * Janela unificada para criar, editar ou sugerir qualquer tipo de cartão:
+ * polaroid, post-it (`note`), recorte datilografado (`clipping`) ou pergunta/hipótese (`question`).
  */
-import { DEFAULT_PIN, MODULE_ID } from "../constants.mjs";
-import { PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
-import { addPolaroid, deleteNode, resolveNodeTarget, updateNode } from "../data/board-store.mjs";
+import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS } from "../constants.mjs";
+import { NOTE_COLORS, PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
+import { addNode, deleteNode, resolveNodeTarget, updateNode } from "../data/board-store.mjs";
 import { requestSuggestPolaroid } from "../net/queries.mjs";
 import { openLinkedDocument } from "../util.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+const KIND_ICONS = {
+  polaroid: "fa-solid fa-camera-retro",
+  note: "fa-solid fa-note-sticky",
+  clipping: "fa-solid fa-newspaper",
+  question: "fa-solid fa-circle-question"
+};
 
 export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     classes: [MODULE_ID, "adv-dialog", "adv-node-editor"],
     tag: "form",
     window: {
-      icon: "fa-solid fa-camera-retro",
+      icon: "fa-solid fa-thumbtack",
       resizable: false
     },
-    position: { width: 420, height: "auto" },
+    position: { width: 440, height: "auto" },
     actions: {
+      pickKind: NodeEditor.#onPickKind,
       pickPin: NodeEditor.#onPickPin,
+      pickColor: NodeEditor.#onPickColor,
       openLinked: NodeEditor.#onOpenLinked,
       unlink: NodeEditor.#onUnlink,
       deleteNode: NodeEditor.#onDelete
@@ -35,8 +44,11 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     body: { template: `modules/${MODULE_ID}/templates/node-editor.hbs` }
   };
 
-  static open(page, { nodeId = null, position = { x: 0, y: 0 }, hidden = false, suggest = false, initial = null } = {}) {
-    const suffix = suggest ? "suggest" : (nodeId ?? "new");
+  static open(page, {
+    nodeId = null, kind = "polaroid", position = { x: 0, y: 0 },
+    hidden = false, suggest = false, initial = null
+  } = {}) {
+    const suffix = suggest ? "suggest" : (nodeId ?? `new-${kind}`);
     const id = `${MODULE_ID}-node-editor-${page.id}-${suffix}`;
     const existing = foundry.applications.instances.get(id);
     if (existing) {
@@ -44,23 +56,34 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       existing.bringToFront?.();
       return existing;
     }
-    const app = new NodeEditor({ id, page, nodeId, position, hidden, suggest, initial });
+    const app = new NodeEditor({ id, page, nodeId, kind, position, hidden, suggest, initial });
     app.render({ force: true });
     return app;
   }
 
   constructor(options = {}) {
-    const { page, nodeId = null, position = { x: 0, y: 0 }, hidden = false, suggest = false, initial = null, ...rest } = options;
+    const {
+      page, nodeId = null, kind = "polaroid", position = { x: 0, y: 0 },
+      hidden = false, suggest = false, initial = null, ...rest
+    } = options;
     super(rest);
     this.page = page;
     this.nodeId = nodeId;
     this.createPosition = position;
     this.suggestMode = !!suggest;
     const found = nodeId ? resolveNodeTarget(page, nodeId) : null;
-    this.initialHidden = found ? found.hidden : !!hidden;
-    this.initialData = found?.node ?? initial ?? null;
-    this.uuid = this.initialData?.uuid ?? null;
-    this.initialRotation = this.initialData?.rotation != null ? this.initialData.rotation : randomRotation();
+    const src = found?.node ?? initial ?? {};
+    this.draft = {
+      kind: NODE_KINDS.includes(src.kind) ? src.kind : (NODE_KINDS.includes(kind) ? kind : "polaroid"),
+      img: src.img ?? "",
+      caption: src.caption ?? "",
+      body: src.body ?? "",
+      color: src.color ? String(src.color) : null,
+      pin: String(src.pin ?? DEFAULT_PIN),
+      rotation: src.rotation != null ? Number(src.rotation) : randomRotation(),
+      uuid: src.uuid ?? null,
+      hidden: found ? found.hidden : !!hidden
+    };
   }
 
   get title() {
@@ -68,25 +91,64 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     return game.i18n.localize(this.nodeId ? "ALEM_DO_VEU.NodeEditor.EditTitle" : "ALEM_DO_VEU.NodeEditor.CreateTitle");
   }
 
+  #readDraftFromDOM() {
+    const el = this.element;
+    if (!el) return;
+    const imgEl = el.querySelector('[name="img"]');
+    if (imgEl) this.draft.img = imgEl.value ?? "";
+    const capEl = el.querySelector('[name="caption"]');
+    if (capEl) this.draft.caption = capEl.value ?? "";
+    const bodyEl = el.querySelector('[name="body"]');
+    if (bodyEl) this.draft.body = bodyEl.value ?? "";
+    const colorEl = el.querySelector('[name="color"]');
+    if (colorEl) this.draft.color = colorEl.value || null;
+    const pinEl = el.querySelector('[name="pin"]');
+    if (pinEl) this.draft.pin = pinEl.value || DEFAULT_PIN;
+    const rotEl = el.querySelector('[name="rotation"]');
+    if (rotEl) this.draft.rotation = Number(rotEl.value ?? 0);
+    const hidEl = el.querySelector('[name="hidden"]');
+    if (hidEl) this.draft.hidden = Boolean(hidEl.checked);
+  }
+
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const found = this.nodeId ? resolveNodeTarget(this.page, this.nodeId) : null;
-    const node = found?.node ?? this.initialData;
-    const linkedDoc = this.uuid ? await fromUuid(this.uuid).catch(() => null) : null;
-    const currentPin = String(node?.pin ?? DEFAULT_PIN);
+    const d = this.draft;
+    const linkedDoc = d.uuid ? await fromUuid(d.uuid).catch(() => null) : null;
     const canToggleHidden = game.user.isGM && !this.suggestMode && this.page.system.scope !== "backstage";
+    const defaultCardColor = d.kind === "note" ? DEFAULT_NOTE_COLOR : DEFAULT_QUESTION_COLOR;
+    const activeColor = String(d.color || defaultCardColor);
+    const colorPalette = d.kind === "note" ? NOTE_COLORS : PIN_COLORS;
+
     return Object.assign(context, {
       isEdit: !!this.nodeId,
       isSuggest: this.suggestMode,
       canToggleHidden,
-      hidden: found ? found.hidden : this.initialHidden,
-      img: node?.img ?? "",
-      caption: node?.caption ?? "",
-      pin: currentPin,
-      pinColors: PIN_COLORS.map(color => ({ color, active: color.toLowerCase() === currentPin.toLowerCase() })),
-      rotation: this.initialRotation,
-      uuid: this.uuid,
-      linkedName: linkedDoc?.name ?? this.uuid
+      kind: d.kind,
+      kinds: NODE_KINDS.map(k => ({
+        value: k,
+        icon: KIND_ICONS[k],
+        label: game.i18n.localize(`ALEM_DO_VEU.CardKind.${k}`),
+        active: k === d.kind
+      })),
+      showImage: d.kind === "polaroid" || d.kind === "clipping",
+      showBody: d.kind !== "polaroid",
+      showColor: d.kind === "note" || d.kind === "question",
+      captionLabel: game.i18n.localize(`ALEM_DO_VEU.NodeEditor.CaptionLabel.${d.kind}`),
+      captionPlaceholder: game.i18n.localize(`ALEM_DO_VEU.NodeEditor.CaptionPlaceholder.${d.kind}`),
+      bodyLabel: game.i18n.localize(`ALEM_DO_VEU.NodeEditor.BodyLabel.${d.kind}`),
+      bodyPlaceholder: game.i18n.localize(`ALEM_DO_VEU.NodeEditor.BodyPlaceholder.${d.kind}`),
+      colorLabel: game.i18n.localize(d.kind === "note" ? "ALEM_DO_VEU.NodeEditor.NoteColor" : "ALEM_DO_VEU.NodeEditor.AccentColor"),
+      hidden: d.hidden,
+      img: d.img,
+      caption: d.caption,
+      body: d.body,
+      color: activeColor,
+      cardColors: colorPalette.map(c => ({ color: c, active: c.toLowerCase() === activeColor.toLowerCase() })),
+      pin: d.pin,
+      pinColors: PIN_COLORS.map(c => ({ color: c, active: c.toLowerCase() === d.pin.toLowerCase() })),
+      rotation: d.rotation,
+      uuid: d.uuid,
+      linkedName: linkedDoc?.name ?? d.uuid
     });
   }
 
@@ -97,17 +159,31 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     if (range && readout) {
       range.addEventListener("input", () => { readout.textContent = `${range.value}°`; });
     }
-    const colorInput = this.element.querySelector('input[name="pin"]');
+    const pinInput = this.element.querySelector('input[name="pin"]');
+    if (pinInput) {
+      pinInput.addEventListener("input", () => this.#highlightSwatches("[data-action='pickPin']", pinInput.value));
+    }
+    const colorInput = this.element.querySelector('input[name="color"]');
     if (colorInput) {
-      colorInput.addEventListener("input", () => this.#highlightPinSwatch(colorInput.value));
+      colorInput.addEventListener("input", () => this.#highlightSwatches("[data-action='pickColor']", colorInput.value));
     }
   }
 
-  #highlightPinSwatch(color) {
+  #highlightSwatches(selector, color) {
     const lower = String(color ?? "").toLowerCase();
-    for (const btn of this.element.querySelectorAll(".adv-swatch")) {
+    for (const btn of this.element.querySelectorAll(selector)) {
       btn.classList.toggle("active", btn.dataset.color?.toLowerCase() === lower);
     }
+  }
+
+  static #onPickKind(event, target) {
+    const next = target.dataset.kind;
+    if (!NODE_KINDS.includes(next) || next === this.draft.kind) return;
+    this.#readDraftFromDOM();
+    this.draft.kind = next;
+    // Ao alternar entre nota e pergunta, reinicia a cor para o padrão do tipo escolhido
+    this.draft.color = null;
+    this.render();
   }
 
   static #onPickPin(event, target) {
@@ -115,16 +191,27 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const input = this.element.querySelector('input[name="pin"]');
     if (input && color) {
       input.value = color;
-      this.#highlightPinSwatch(color);
+      this.draft.pin = color;
+      this.#highlightSwatches("[data-action='pickPin']", color);
+    }
+  }
+
+  static #onPickColor(event, target) {
+    const color = target.dataset.color;
+    const input = this.element.querySelector('input[name="color"]');
+    if (input && color) {
+      input.value = color;
+      this.draft.color = color;
+      this.#highlightSwatches("[data-action='pickColor']", color);
     }
   }
 
   static async #onOpenLinked() {
-    if (this.uuid) await openLinkedDocument(this.uuid);
+    if (this.draft.uuid) await openLinkedDocument(this.draft.uuid);
   }
 
   static #onUnlink() {
-    this.uuid = null;
+    this.draft.uuid = null;
     const hidden = this.element.querySelector('input[name="uuid"]');
     if (hidden) hidden.value = "";
     this.element.querySelector(".adv-linked-box")?.remove();
@@ -138,9 +225,13 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onSubmit(event, form, formData) {
     const data = formData.object;
+    const kind = this.draft.kind;
     const payload = {
-      img: data.img || null,
+      kind,
+      img: (kind === "polaroid" || kind === "clipping") ? (data.img || null) : null,
       caption: data.caption ?? "",
+      body: kind !== "polaroid" ? (data.body ?? "") : "",
+      color: (kind === "note" || kind === "question") ? (data.color || null) : null,
       pin: data.pin || DEFAULT_PIN,
       rotation: Number(data.rotation ?? 0),
       uuid: data.uuid || null
@@ -155,7 +246,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.nodeId) {
       await updateNode(this.page, this.nodeId, payload);
     } else {
-      await addPolaroid(this.page, { ...this.createPosition, ...payload });
+      await addNode(this.page, { ...this.createPosition, ...payload });
     }
   }
 }

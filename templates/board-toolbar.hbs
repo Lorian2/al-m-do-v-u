@@ -14,10 +14,21 @@
     <span class="adv-sep"></span>
 
     {{#if canEdit}}
-      <button type="button" class="adv-btn adv-btn-primary" data-action="addPolaroid" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddPolaroidTooltip'}}">
+      <button type="button" class="adv-btn adv-btn-primary" data-action="addCard" data-kind="polaroid" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddPolaroidTooltip'}}">
         <i class="fa-solid fa-camera-retro"></i>
-        <span>{{localize "ALEM_DO_VEU.Toolbar.AddPolaroid"}}</span>
       </button>
+      <button type="button" class="adv-btn" data-action="addCard" data-kind="note" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddNoteTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.AddNoteTooltip'}}">
+        <i class="fa-solid fa-note-sticky"></i>
+      </button>
+      <button type="button" class="adv-btn" data-action="addCard" data-kind="clipping" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddClippingTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.AddClippingTooltip'}}">
+        <i class="fa-solid fa-newspaper"></i>
+      </button>
+      <button type="button" class="adv-btn" data-action="addCard" data-kind="question" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddQuestionTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.AddQuestionTooltip'}}">
+        <i class="fa-solid fa-circle-question"></i>
+      </button>
+
+      <span class="adv-sep"></span>
+
       <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
         <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
       </button>
@@ -28,9 +39,14 @@
       {{/if}}
       {{#if hasSelection}}
         <span class="adv-sep"></span>
-        <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Edit'}}">
-          <i class="fa-solid fa-pen"></i>
-        </button>
+        {{#if multiSelectionCount}}
+          <span class="adv-stat adv-sel-count">{{multiSelectionCount}}</span>
+        {{/if}}
+        {{#if canEditSelected}}
+          <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Edit'}}">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+        {{/if}}
         <button type="button" class="adv-btn adv-btn-danger" data-action="deleteSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Delete'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Delete'}}">
           <i class="fa-solid fa-trash"></i>
         </button>
@@ -61,6 +77,16 @@
       <span class="adv-sep"></span>
     {{/if}}
 
+    <input type="search" class="adv-search-input" data-search-input value="{{searchQuery}}" placeholder="{{localize 'ALEM_DO_VEU.Toolbar.SearchPlaceholder'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.SearchPlaceholder'}}">
+    <button type="button" class="adv-btn adv-btn-focus {{#if focusMode}}active{{/if}}" data-action="toggleFocus" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.FocusTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.FocusTooltip'}}">
+      <i class="fa-solid fa-crosshairs"></i>
+    </button>
+    <button type="button" class="adv-btn" data-action="exportPng" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ExportPngTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ExportPngTooltip'}}">
+      <i class="fa-solid fa-download"></i>
+    </button>
+  </div>
+
+  <div class="adv-toolbar-group adv-zoom-controls">
     <span class="adv-stat" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.NodesTooltip'}}">
       <i class="fa-solid fa-image"></i>
       <span>{{nodeCount}}</span>
@@ -69,9 +95,6 @@
       <i class="fa-solid fa-diagram-project"></i>
       <span>{{linkCount}}</span>
     </span>
-  </div>
-
-  <div class="adv-toolbar-group adv-zoom-controls">
     <button type="button" class="adv-btn" data-action="zoomOut" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ZoomOut'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ZoomOut'}}">
       <i class="fa-solid fa-magnifying-glass-minus"></i>
     </button>

@@ -10,8 +10,8 @@ Organize pistas, suspeitos, lugares e teorias como polaroids presas com alfinete
 - **Fase 1 (concluída):** criar/editar/mover polaroids (imagem ou documento arrastado da barra lateral), puxar fios entre alfinetes com legenda flutuante editável, rótulos nos fios e sincronização por chave entre clientes.
 - **Fase 2 (concluída):** seletor e criação de quadros (grupo e pessoais), página de bastidores (ocultos só do Mestre, zero vazamento) com revelação individual ou em lote, prévia dos jogadores e sugestões via `User#query`.
 - **Fase 3 (concluída):** camada própria na cena (`BoardSceneLayer`) com projeção editável sincronizada ao pan/zoom da cena, redimensionamento e movimentação da moldura, legenda rápida e controle local de visibilidade.
-- **Fase 4 (atual):** cursores ao vivo, indicador de arrasto e ping via socket (`Alt+Clique` ou botão no cartão), sons procedurais Web Audio, animação ao revelar bastidores e tema KULT polido.
-- **Fase 5 (v1.1):** post-its, recortes datilografados, perguntas/hipóteses, seleção múltipla, busca e exportação PNG.
+- **Fase 4 (concluída):** cursores ao vivo, indicador de arrasto e ping via socket (`Alt+Clique` ou botão no cartão), sons procedurais Web Audio, animação ao revelar bastidores e tema KULT polido.
+- **Fase 5 (atual):** post-its, recortes datilografados, perguntas/hipóteses, seleção múltipla (`Shift+Clique` e `Shift+Arrastar`) com movimento/exclusão em lote, busca sem acento, modo Focar e exportação em PNG.
 - **Fase 6:** API pública de adaptadores e adaptador leve para `k4lt`.
 
 ## Instalação

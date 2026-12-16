@@ -44,6 +44,10 @@ export class BoardData extends foundry.abstract.TypeDataModel {
         rotation: new NumberField({ required: true, nullable: false, min: -30, max: 30, initial: 0 }),
         img: new FilePathField({ categories: ["IMAGE"] }),
         caption: new StringField({ required: true, blank: true, initial: "" }),
+        /** Texto longo de post-its, recortes e notas da hipótese. */
+        body: new StringField({ required: true, blank: true, initial: "" }),
+        /** Cor do papel (post-it) ou acento (pergunta); null usa o padrão do tipo. */
+        color: new ColorField({ required: false, nullable: true, initial: null }),
         /** Documento ligado (ator, item, página, cena...): clique duplo abre. */
         uuid: new DocumentUUIDField(),
         pin: new ColorField({ required: true, nullable: false, initial: DEFAULT_PIN }),

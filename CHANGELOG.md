@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-16
+
+### Fase 5 — v1.1 (Novos Cartões, Seleção Múltipla, Busca, Foco e Exportar PNG)
+- **Novos tipos de cartão:** **Post-it** (`note`, cores de papel selecionáveis), **Recorte de jornal / documento datilografado** (`clipping`, manchete + texto longo + miniatura opcional) e **Pergunta / Hipótese central** (`question`, ponto de convergência dos fios). `NodeEditor` unificado com abas de tipo e botões rápidos na barra.
+- **Seleção múltipla e edição em lote:** `Shift + Clique` para somar/alternar cartões, `Shift + Arrastar` no fundo vazio para caixa de seleção (`marquee`), arrasto em grupo com atualização dos fios em tempo real (`moveNodes`) e exclusão em lote (`deleteNodes`).
+- **Busca e Foco:** busca sem acento em legendas, textos dos cartões e rótulos de fios (`Enter` enquadra os resultados) + botão **Focar** que esmaece cartões e fios não ligados diretamente à seleção.
+- **Exportar PNG:** renderiza o quadro público (cartões, fios curvos, rótulos e alfinetes) em `<canvas>` e baixa o arquivo `.png` sem vazar bastidores ocultos.
+
 ## [0.5.0] - 2026-12-16
 
 ### Fase 4 — Vida (Presença, Ping, Sons, Revelação e Tema KULT)

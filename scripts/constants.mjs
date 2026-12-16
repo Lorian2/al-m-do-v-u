@@ -4,8 +4,8 @@
 export const MODULE_ID = "alem-do-veu";
 export const BOARD_TYPE = `${MODULE_ID}.board`;
 
-/** Tipos de cartão. v1: só polaroid; v1.1 acrescenta "note", "clipping" e "question". */
-export const NODE_KINDS = ["polaroid"];
+/** Tipos de cartão: polaroid (v1) + post-it, recorte e pergunta/hipótese (v1.1). */
+export const NODE_KINDS = ["polaroid", "note", "clipping", "question"];
 
 /** Tipos de quadro: do grupo, pessoal de um jogador ou bastidores (só o Mestre vê). */
 export const BOARD_SCOPES = ["group", "personal", "backstage"];
@@ -21,13 +21,20 @@ export const DEFAULT_LEGEND = Object.freeze({
   contradiction: { label: "", color: "#1f4fa3", dash: "solid", sort: 2 }
 });
 
-/** Medidas da polaroid em unidades do quadro (1 unidade = 1 px no zoom 100%). */
-export const POLAROID = Object.freeze({
-  width: 180,
-  height: 214,
-  photo: 160,
-  /** Onde fica o alfinete, a partir do canto de cima à esquerda do cartão. */
-  pin: { x: 90, y: 12 }
+/** Medidas e posição do alfinete de cada tipo de cartão (1 unidade = 1 px no zoom 100%). */
+export const CARD_METRICS = Object.freeze({
+  polaroid: Object.freeze({ width: 180, height: 214, photo: 160, pin: Object.freeze({ x: 90, y: 12 }) }),
+  note: Object.freeze({ width: 176, height: 176, pin: Object.freeze({ x: 88, y: 12 }) }),
+  clipping: Object.freeze({ width: 244, height: 184, pin: Object.freeze({ x: 122, y: 12 }) }),
+  question: Object.freeze({ width: 196, height: 152, pin: Object.freeze({ x: 98, y: 12 }) })
 });
 
+export const POLAROID = CARD_METRICS.polaroid;
+
+export function cardMetricsOf(kind) {
+  return CARD_METRICS[kind] ?? CARD_METRICS.polaroid;
+}
+
 export const DEFAULT_PIN = "#b3121b";
+export const DEFAULT_NOTE_COLOR = "#f3dc7a";
+export const DEFAULT_QUESTION_COLOR = "#b3121b";

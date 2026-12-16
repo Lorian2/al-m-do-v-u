@@ -1,17 +1,49 @@
 <div class="adv-editor-body">
+  <div class="adv-kind-tabs" role="tablist">
+    {{#each kinds}}
+      <button type="button" class="adv-kind-tab {{#if active}}active{{/if}}" data-action="pickKind" data-kind="{{value}}">
+        <i class="{{icon}}"></i>
+        <span>{{label}}</span>
+      </button>
+    {{/each}}
+  </div>
+
+  {{#if showImage}}
   <div class="form-group">
     <label>{{localize "ALEM_DO_VEU.NodeEditor.Image"}}</label>
     <div class="form-fields">
       <file-picker type="image" name="img" value="{{img}}"></file-picker>
     </div>
   </div>
+  {{/if}}
 
   <div class="form-group">
-    <label>{{localize "ALEM_DO_VEU.NodeEditor.Caption"}}</label>
+    <label>{{captionLabel}}</label>
     <div class="form-fields">
-      <input type="text" name="caption" value="{{caption}}" placeholder="{{localize 'ALEM_DO_VEU.NodeEditor.CaptionPlaceholder'}}">
+      <input type="text" name="caption" value="{{caption}}" placeholder="{{captionPlaceholder}}">
     </div>
   </div>
+
+  {{#if showBody}}
+  <div class="form-group adv-form-stacked">
+    <label>{{bodyLabel}}</label>
+    <textarea name="body" rows="4" placeholder="{{bodyPlaceholder}}">{{body}}</textarea>
+  </div>
+  {{/if}}
+
+  {{#if showColor}}
+  <div class="form-group">
+    <label>{{colorLabel}}</label>
+    <div class="form-fields adv-pin-picker">
+      <div class="adv-swatches">
+        {{#each cardColors}}
+          <button type="button" class="adv-swatch {{#if active}}active{{/if}}" data-action="pickColor" data-color="{{color}}" style="--swatch: {{color}}" aria-label="{{color}}"></button>
+        {{/each}}
+      </div>
+      <input type="color" name="color" value="{{color}}">
+    </div>
+  </div>
+  {{/if}}
 
   <div class="form-group">
     <label>{{localize "ALEM_DO_VEU.NodeEditor.PinColor"}}</label>

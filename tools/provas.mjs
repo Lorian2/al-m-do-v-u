@@ -241,11 +241,61 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
 
     const presenceOk = { cursorShown, cursorCleared, pingShown, holdShown, holdCleared, revealAnimated };
 
+    // 10. Fase 5 (v1.1): post-it, recorte, pergunta, seleção múltipla, busca, foco e exportar PNG
+    const nNote = await store.addNode(page, { kind: "note", x: -220, y: 180, caption: "Lembrete", body: "Conferir alibi na estação", color: "#f3dc7a" });
+    const nClip = await store.addNode(page, { kind: "clipping", x: 40, y: 340, caption: "Gazeta Nocturna", body: "Incêndio no depósito abandonado" });
+    const nQuest = await store.addNode(page, { kind: "question", x: 360, y: 320, caption: "Quem invocou o Arconte?", body: "Ponto central" });
+    await store.addLink(page, { from: nNote.id, to: nQuest.id, type: "confirmed", label: "pista chave" });
+    await new Promise(r => setTimeout(r, 200));
+
+    const kindsRendered = {
+      note: !!el.querySelector(`.adv-node.adv-note[data-node-id="${nNote.id}"]`),
+      clipping: !!el.querySelector(`.adv-node.adv-clipping[data-node-id="${nClip.id}"]`),
+      question: !!el.querySelector(`.adv-node.adv-question[data-node-id="${nQuest.id}"]`)
+    };
+
+    // Seleção múltipla + movimento em lote (moveNodes)
+    app.renderer.selectNodes([nNote.id, nClip.id]);
+    await new Promise(r => setTimeout(r, 120));
+    const multiSelectedCount = el.querySelectorAll(".adv-node.adv-selected").length;
+    await store.moveNodes(page, { [nNote.id]: { x: -200, y: 200 }, [nClip.id]: { x: 60, y: 360 } });
+    const batchMoved = page.system.nodes[nNote.id].x === -200 && page.system.nodes[nClip.id].x === 60;
+
+    // Busca sem acento + modo Focar
+    app.renderer.setSearchQuery("estacao");
+    const searchMatchOk = el.querySelector(`.adv-node[data-node-id="${nNote.id}"]`)?.classList.contains("adv-search-match")
+      && el.querySelector(`.adv-node[data-node-id="${nClip.id}"]`)?.classList.contains("adv-dimmed");
+    app.renderer.setSearchQuery("");
+
+    app.renderer.selectNode(nNote.id);
+    app.renderer.setFocusMode(true);
+    const focusDimmedUnrelated = !el.querySelector(`.adv-node[data-node-id="${nQuest.id}"]`)?.classList.contains("adv-dimmed")
+      && el.querySelector(`.adv-node[data-node-id="${nClip.id}"]`)?.classList.contains("adv-dimmed");
+    app.renderer.setFocusMode(false);
+
+    // Exportar para canvas PNG
+    const pngCanvas = await api.renderBoardToCanvas(page.system);
+    const pngOk = pngCanvas.width > 200 && pngCanvas.height > 200 && pngCanvas.toDataURL("image/png").startsWith("data:image/png;base64,");
+
+    // Exclusão em lote (deleteNodes)
+    await store.deleteNodes(page, [nNote.id, nClip.id]);
+    const batchDeleted = !(nNote.id in page.system.nodes) && !(nClip.id in page.system.nodes);
+
+    const v11Ok = {
+      ...kindsRendered,
+      multiSelectedCount: multiSelectedCount === 2,
+      batchMoved,
+      searchMatchOk,
+      focusDimmedUnrelated,
+      pngOk,
+      batchDeleted
+    };
+
     return {
       initialNodes, initialLinks, linkLabelText, l1DupUpdated: l1Dup?.updated === true,
       zoom0, zoom1, movedPos, themeApplied,
       backstageIsolation, playerPreviewHides, revealedNodeOk, revealedLinkOk, hiddenAgainOk,
-      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk, presenceOk
+      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete, sceneProjectionOk, presenceOk, v11Ok
     };
   });
   await dormir(100);
@@ -263,4 +313,5 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
   conferir("saveLegend e deleteNode aplicam ForcedDeletion", JSON.stringify(info.legendKeys) === JSON.stringify(["confirmed", "oculto"]) && Object.values(info.afterDelete).every(Boolean), { legendKeys: info.legendKeys, afterDelete: info.afterDelete });
   conferir("projeção editável na cena monta, acompanha transform, sincroniza e remove", Object.values(info.sceneProjectionOk).every(Boolean), info.sceneProjectionOk);
   conferir("presença ao vivo (cursor, ping, hold e animação de revelação)", Object.values(info.presenceOk).every(Boolean), info.presenceOk);
+  conferir("v1.1: post-it, recorte, pergunta, seleção múltipla, busca, foco e PNG", Object.values(info.v11Ok).every(Boolean), info.v11Ok);
 }

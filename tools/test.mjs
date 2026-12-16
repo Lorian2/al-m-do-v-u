@@ -9,11 +9,13 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { BOARD_TYPE, DEFAULT_LEGEND, MODULE_ID, POLAROID } from "../scripts/constants.mjs";
+import { BOARD_TYPE, cardMetricsOf, DEFAULT_LEGEND, MODULE_ID, NODE_KINDS, POLAROID } from "../scripts/constants.mjs";
 import {
-  centeredPolaroidPos, clampRotation, extractDocumentCard, findConnectedLinkIds,
-  findExistingLink, mergeBoardView, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
+  centeredPolaroidPos, clampRotation, connectedNeighborhood, extractDocumentCard,
+  findConnectedLinkIds, findExistingLink, matchBoardSearch, mergeBoardView,
+  nodesInRect, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
 } from "../scripts/data/board-ops.mjs";
+import { safePngFilename, wrapTextByChars } from "../scripts/render/export-png.mjs";
 import {
   ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld,
   stageScaleOf, wheelFactor, worldToScreen, zoomAt
@@ -292,4 +294,42 @@ test("socket: normalizeSocketMessage valida mensagens e ignora eco próprio", ()
   );
   assert.equal(normalizeSocketMessage({ type: "reveal", boardUuid: board, userId: "gm", nodeIds: [] }, "me"), null);
   assert.equal(normalizeSocketMessage({ type: "desconhecido", boardUuid: board, userId: "u2" }, "me"), null);
+});
+
+test("board-ops: métricas de cada tipo de cartão, busca sem acento, foco e seleção em retângulo", () => {
+  for (const kind of NODE_KINDS) {
+    const m = cardMetricsOf(kind);
+    assert.ok(m.width > 100 && m.height > 100 && m.pin.x > 0 && m.pin.y > 0);
+  }
+  const nodes = {
+    a: { kind: "polaroid", x: 0, y: 0, caption: "Helena Voss", body: "" },
+    b: { kind: "note", x: 300, y: 0, caption: "Horário", body: "Visto às 23h na estação" },
+    c: { kind: "question", x: 700, y: 400, caption: "Quem é o líder?", body: "Metrópolis" }
+  };
+  const links = {
+    l1: { from: "a", to: "b", label: "álibi quebrado" }
+  };
+
+  // Busca sem acento no corpo e no rótulo do fio
+  const s1 = matchBoardSearch(nodes, links, "estacao");
+  assert.deepEqual([...s1.nodeIds], ["b"]);
+  const s2 = matchBoardSearch(nodes, links, "alibi");
+  assert.deepEqual([...s2.linkIds], ["l1"]);
+  assert.deepEqual([...s2.nodeIds].sort(), ["a", "b"]);
+
+  // Foco (vizinhança direta)
+  const nb = connectedNeighborhood(["a"], links);
+  assert.deepEqual([...nb.nodeIds].sort(), ["a", "b"]);
+  assert.deepEqual([...nb.linkIds], ["l1"]);
+
+  // Caixa de seleção (marquee)
+  assert.deepEqual(nodesInRect(nodes, { x1: -20, y1: -20, x2: 350, y2: 100 }).sort(), ["a", "b"]);
+  assert.deepEqual(nodesInRect(nodes, { x1: 680, y1: 380, x2: 920, y2: 600 }), ["c"]);
+});
+
+test("export-png: quebra de linhas e nome de arquivo seguro", () => {
+  const lines = wrapTextByChars("Uma pista muito importante\nna segunda linha", 12, 5);
+  assert.ok(lines.length >= 3 && lines.length <= 5);
+  assert.equal(safePngFilename("Caso dos Ermos — Nº 4!"), "caso-dos-ermos-no-4.png");
+  assert.equal(safePngFilename("   "), "quadro-investigacao.png");
 });

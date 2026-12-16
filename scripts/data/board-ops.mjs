@@ -1,7 +1,7 @@
 /**
  * Operações puras sobre os dados do quadro (sem globais do Foundry, testadas no Node).
  */
-import { DEFAULT_PIN, POLAROID } from "../constants.mjs";
+import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_PIN } from "../constants.mjs";
 
 /** Cores prontas de alfinete para escolha rápida no editor. */
 export const PIN_COLORS = Object.freeze([
@@ -11,6 +11,15 @@ export const PIN_COLORS = Object.freeze([
   "#2d7a4f", // verde
   "#ebe4d6", // marfim
   "#262224"  // preto
+]);
+
+/** Cores prontas de papel para post-its. */
+export const NOTE_COLORS = Object.freeze([
+  DEFAULT_NOTE_COLOR, // amarelo clássico
+  "#f0b5b1",          // rosa suave
+  "#b9e2c4",          // verde menta
+  "#b8d8f2",          // azul pálido
+  "#e9dec6"           // papel kraft claro
 ]);
 
 export function roundCoord(n) {
@@ -81,12 +90,18 @@ export function extractDocumentCard(doc) {
   };
 }
 
-/** Converte um ponto do quadro (cursor) no canto superior esquerdo de uma polaroid centrada nele. */
-export function centeredPolaroidPos(wx, wy) {
+/** Converte um ponto do quadro (cursor) no canto superior esquerdo de um cartão centrado nele. */
+export function centeredCardPos(wx, wy, kind = "polaroid") {
+  const m = cardMetricsOf(kind);
   return {
-    x: roundCoord(wx - POLAROID.width / 2),
-    y: roundCoord(wy - POLAROID.height / 2)
+    x: roundCoord(wx - m.width / 2),
+    y: roundCoord(wy - m.height / 2)
   };
+}
+
+/** Alias de compatibilidade para polaroid. */
+export function centeredPolaroidPos(wx, wy) {
+  return centeredCardPos(wx, wy, "polaroid");
 }
 
 /** Gera uma chave segura para uma nova entrada de legenda (letras minúsculas, dígitos e hífen). */
@@ -142,4 +157,71 @@ export function mergeBoardView(publicData, backstageData = null, { showBackstage
     hiddenNodeCount,
     hiddenLinkCount
   };
+}
+
+/** Normaliza texto para busca (sem acentos, minúsculas). */
+export function normalizeSearch(text) {
+  return String(text ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Busca cartões e fios que contenham o termo (legenda, texto do corpo ou rótulo do fio).
+ * @returns {{ nodeIds: Set<string>, linkIds: Set<string> }}
+ */
+export function matchBoardSearch(nodes, links, query) {
+  const q = normalizeSearch(query);
+  const nodeIds = new Set();
+  const linkIds = new Set();
+  if (!q) return { nodeIds, linkIds };
+
+  for (const [id, node] of Object.entries(nodes ?? {})) {
+    if (normalizeSearch(node.caption).includes(q) || normalizeSearch(node.body).includes(q)) {
+      nodeIds.add(id);
+    }
+  }
+  for (const [id, link] of Object.entries(links ?? {})) {
+    if (normalizeSearch(link.label).includes(q)) {
+      linkIds.add(id);
+      if (link.from in (nodes ?? {})) nodeIds.add(link.from);
+      if (link.to in (nodes ?? {})) nodeIds.add(link.to);
+    }
+  }
+  return { nodeIds, linkIds };
+}
+
+/**
+ * Vizinhança direta de um conjunto de cartões (para o modo "Focar"):
+ * inclui os próprios cartões, os cartões ligados diretamente a eles e os fios entre eles.
+ */
+export function connectedNeighborhood(seedNodeIds, links) {
+  const seeds = new Set(seedNodeIds ?? []);
+  const nodeIds = new Set(seeds);
+  const linkIds = new Set();
+  for (const [id, link] of Object.entries(links ?? {})) {
+    if (seeds.has(link.from) || seeds.has(link.to)) {
+      linkIds.add(id);
+      nodeIds.add(link.from);
+      nodeIds.add(link.to);
+    }
+  }
+  return { nodeIds, linkIds };
+}
+
+/** Retorna os ids de cartões cujo retângulo toca a caixa de seleção (marquee) em coordenadas do quadro. */
+export function nodesInRect(nodes, rect) {
+  const x1 = Math.min(rect.x1, rect.x2);
+  const y1 = Math.min(rect.y1, rect.y2);
+  const x2 = Math.max(rect.x1, rect.x2);
+  const y2 = Math.max(rect.y1, rect.y2);
+  const hits = [];
+  for (const [id, node] of Object.entries(nodes ?? {})) {
+    const m = cardMetricsOf(node.kind);
+    const overlaps = node.x <= x2 && (node.x + m.width) >= x1 && node.y <= y2 && (node.y + m.height) >= y1;
+    if (overlaps) hits.push(id);
+  }
+  return hits;
 }

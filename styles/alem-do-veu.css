@@ -77,6 +77,33 @@
     color: #fff;
   }
 
+  .alem-do-veu .adv-search-input {
+    width: 150px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #efe7dc;
+    font-size: 12px;
+  }
+
+  .alem-do-veu .adv-search-input::placeholder {
+    color: #9e9387;
+  }
+
+  .alem-do-veu .adv-btn-focus.active {
+    border-color: #e6b85c;
+    background: rgba(212, 155, 42, 0.32);
+    color: #ffe7ad;
+  }
+
+  .alem-do-veu .adv-sel-count {
+    background: rgba(230, 184, 92, 0.22);
+    color: #ffe3a3;
+    font-weight: 600;
+  }
+
   .alem-do-veu .adv-sep {
     width: 1px;
     height: 18px;
@@ -217,33 +244,26 @@
   }
 
   /* ---------------------------------------- */
-  /*  Cartão Polaroid                         */
+  /*  Cartões (base + 4 tipos)                */
   /* ---------------------------------------- */
-  .adv-node.adv-polaroid {
+  .adv-node {
     position: absolute;
     margin: 0;
-    width: 180px;
-    min-height: 214px;
-    padding: 10px 10px 14px;
     box-sizing: border-box;
-    background: #f4efe4;
-    color: #201b16;
     border-radius: 2px;
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.35),
       0 8px 18px rgba(0, 0, 0, 0.45);
-    /* Pivô no ponto exato do alfinete (POLAROID.pin) para o fio não sair do lugar ao girar. */
     transform: rotate(var(--adv-rot, 0deg));
-    transform-origin: 90px 12px;
     cursor: default;
-    transition: box-shadow 120ms ease;
+    transition: box-shadow 120ms ease, opacity 140ms ease, filter 140ms ease;
   }
 
-  .adv-stage.adv-editable .adv-node.adv-polaroid {
+  .adv-stage.adv-editable .adv-node {
     cursor: grab;
   }
 
-  .adv-node.adv-polaroid.adv-dragging {
+  .adv-node.adv-dragging {
     cursor: grabbing !important;
     z-index: 60;
     box-shadow:
@@ -251,30 +271,187 @@
       0 18px 34px rgba(0, 0, 0, 0.62);
   }
 
-  .adv-node.adv-polaroid.adv-selected {
+  .adv-node.adv-selected {
     z-index: 40;
     outline: 2px solid #e6b85c;
     outline-offset: 2px;
   }
 
-  .adv-node.adv-polaroid.adv-drop-target {
+  .adv-node.adv-drop-target {
     z-index: 50;
     outline: 3px solid #d9363e;
     outline-offset: 3px;
     box-shadow: 0 0 24px rgba(217, 54, 62, 0.72);
   }
 
+  .adv-node.adv-search-match {
+    outline: 2px solid #f5cf6e;
+    box-shadow: 0 0 20px rgba(245, 207, 110, 0.55), 0 8px 18px rgba(0, 0, 0, 0.48);
+  }
+
+  .adv-node.adv-dimmed {
+    opacity: 0.22 !important;
+    filter: grayscale(0.65);
+  }
+
+  svg.adv-strings .adv-string-group.adv-dimmed path.adv-string,
+  .adv-link-label.adv-dimmed {
+    opacity: 0.14 !important;
+  }
+
   /* Cartões dos bastidores (visíveis só ao Mestre) */
-  .adv-node.adv-polaroid.adv-hidden {
+  .adv-node.adv-hidden {
     opacity: 0.74;
     outline: 2px dashed rgba(197, 138, 249, 0.85);
     outline-offset: 2px;
     filter: saturate(0.75);
   }
 
-  .adv-node.adv-polaroid.adv-hidden.adv-selected {
+  .adv-node.adv-hidden.adv-selected {
     opacity: 0.92;
     outline: 2px solid #e6b85c;
+  }
+
+  /* Polaroid */
+  .adv-node.adv-polaroid {
+    width: 180px;
+    min-height: 214px;
+    padding: 10px 10px 14px;
+    background: #f4efe4;
+    color: #201b16;
+    transform-origin: 90px 12px;
+  }
+
+  .adv-node.adv-polaroid .adv-pin { left: 90px; }
+
+  /* Post-it */
+  .adv-node.adv-note {
+    width: 176px;
+    min-height: 176px;
+    padding: 24px 12px 12px;
+    background: linear-gradient(175deg, var(--adv-note-bg, #f3dc7a) 0%, color-mix(in srgb, var(--adv-note-bg, #f3dc7a) 88%, #000) 100%);
+    color: #241c12;
+    transform-origin: 88px 12px;
+  }
+
+  .adv-node.adv-note .adv-pin { left: 88px; }
+
+  .adv-node.adv-note .adv-note-title {
+    font-weight: 700;
+    font-size: 13px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid rgba(36, 28, 18, 0.18);
+    padding-bottom: 3px;
+    word-break: break-word;
+  }
+
+  .adv-node.adv-note .adv-note-body {
+    font-family: "Segoe Script", "Bradley Hand", "Comic Sans MS", cursive;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Recorte de jornal / documento datilografado */
+  .adv-node.adv-clipping {
+    width: 244px;
+    min-height: 184px;
+    padding: 24px 14px 14px;
+    background:
+      repeating-linear-gradient(0deg, rgba(60, 45, 28, 0.04) 0 1px, transparent 1px 18px),
+      linear-gradient(170deg, #ece3cf 0%, #dcd0b6 100%);
+    color: #1e1914;
+    border: 1px solid rgba(40, 30, 18, 0.35);
+    transform-origin: 122px 12px;
+  }
+
+  .adv-node.adv-clipping .adv-pin { left: 122px; }
+
+  .adv-node.adv-clipping .adv-clipping-head {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 2px double rgba(30, 24, 18, 0.5);
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+    word-break: break-word;
+  }
+
+  .adv-node.adv-clipping .adv-clipping-main {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .adv-node.adv-clipping .adv-clipping-thumb {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 auto;
+    object-fit: cover;
+    filter: grayscale(0.85) contrast(1.15);
+    border: 1px solid rgba(30, 24, 18, 0.4);
+  }
+
+  .adv-node.adv-clipping .adv-clipping-body {
+    flex: 1 1 auto;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px;
+    line-height: 1.38;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Pergunta / Hipótese central */
+  .adv-node.adv-question {
+    width: 196px;
+    min-height: 152px;
+    padding: 20px 14px 14px;
+    background: radial-gradient(circle at 50% 35%, #271e1e 0%, #151111 100%);
+    color: #f4ece0;
+    border: 2px solid var(--adv-question-accent, #b3121b);
+    text-align: center;
+    transform-origin: 98px 12px;
+  }
+
+  .adv-node.adv-question .adv-pin { left: 98px; }
+
+  .adv-node.adv-question .adv-question-mark {
+    font-family: Georgia, serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--adv-question-accent, #b3121b);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+    margin-bottom: 4px;
+  }
+
+  .adv-node.adv-question .adv-question-title {
+    font-family: Georgia, serif;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+
+  .adv-node.adv-question .adv-question-body {
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.35;
+    color: #cfc4b7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Caixa de seleção múltipla (Shift + Arrastar) */
+  .adv-marquee {
+    position: absolute;
+    border: 1.5px dashed #e6b85c;
+    background: rgba(230, 184, 92, 0.14);
+    pointer-events: none;
+    z-index: 45;
   }
 
   .adv-hidden-tag {
@@ -616,6 +793,47 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-kind-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-kind-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #d6ccc0;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .alem-do-veu.adv-dialog .adv-kind-tab.active {
+    border-color: #c5343c;
+    background: rgba(143, 22, 29, 0.55);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .alem-do-veu.adv-dialog .adv-form-stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-form-stacked textarea {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    font-family: inherit;
   }
 
   .alem-do-veu.adv-dialog .adv-pin-picker {
@@ -1036,11 +1254,11 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
   }
 
-  .adv-node.adv-polaroid.adv-pinged {
+  .adv-node.adv-pinged {
     animation: adv-card-ping 1.5s ease-out;
   }
 
-  .adv-node.adv-polaroid.adv-remote-held {
+  .adv-node.adv-remote-held {
     outline: 2px dashed var(--adv-hold-color, #e6b85c);
     outline-offset: 3px;
   }
@@ -1061,7 +1279,7 @@
     pointer-events: none;
   }
 
-  .adv-node.adv-polaroid.adv-just-revealed {
+  .adv-node.adv-just-revealed {
     animation: adv-reveal-slam 0.85s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -1109,8 +1327,8 @@
   @media (prefers-reduced-motion: reduce) {
     .adv-ping-ring::before,
     .adv-ping-ring::after,
-    .adv-node.adv-polaroid.adv-pinged,
-    .adv-node.adv-polaroid.adv-just-revealed {
+    .adv-node.adv-pinged,
+    .adv-node.adv-just-revealed {
       animation: none;
     }
   }

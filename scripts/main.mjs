@@ -12,6 +12,7 @@ import { LinkEditor } from "./apps/link-editor.mjs";
 import { NodeEditor } from "./apps/node-editor.mjs";
 import { registerQueries, requestCreatePersonalBoard, requestSuggestPolaroid } from "./net/queries.mjs";
 import { boardSocket } from "./net/socket.mjs";
+import { exportBoardToPng, renderBoardToCanvas } from "./render/export-png.mjs";
 import * as sound from "./sound.mjs";
 import { BoardSceneLayer, projectBoardOnScene, promptProjectBoard } from "./scene/layer.mjs";
 import { sceneOverlay } from "./scene/projection-overlay.mjs";
@@ -68,6 +69,8 @@ Hooks.once("init", () => {
       store,
       socket: boardSocket,
       sound,
+      exportBoardToPng,
+      renderBoardToCanvas,
       queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
       scene: {
         overlay: sceneOverlay,

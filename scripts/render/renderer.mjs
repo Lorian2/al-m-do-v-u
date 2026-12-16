@@ -1,15 +1,11 @@
 /**
- * Desenha um quadro (cartões em DOM + fios em SVG + rótulos de fios) dentro de um contêiner qualquer.
- * A janela usa pan/zoom próprios; a projeção na cena (fase 3) vai comandar a vista de fora.
+ * Desenha um quadro (cartões em DOM + fios em SVG + rótulos + presença + seleção múltipla)
+ * dentro de um contêiner qualquer (BoardApp na janela ou ProjectionOverlay na cena).
  *
- * Estrutura gerada:
- *   .adv-stage                (o contêiner recebido: recorta e recebe o mouse)
- *     .adv-world              (transform: translate + scale)
- *       .adv-nodes            cartões (polaroids)
- *       svg.adv-strings       fios de alfinete a alfinete + prévia ao puxar fio
- *       .adv-link-labels      rótulos dos fios no ponto médio da curva
+ * Tipos de cartão: polaroid, note (post-it), clipping (recorte), question (pergunta/hipótese).
  */
-import { POLAROID } from "../constants.mjs";
+import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_QUESTION_COLOR } from "../constants.mjs";
+import { connectedNeighborhood, matchBoardSearch } from "../data/board-ops.mjs";
 import { dashArray, pinPoint, stringMidpoint, stringPath } from "./strings.mjs";
 import { clampZoom, fitView, nodesBounds, wheelFactor, zoomAt } from "./viewport.mjs";
 
@@ -17,15 +13,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const PLACEHOLDER = "icons/svg/mystery-man.svg";
 
 export class BoardRenderer extends EventTarget {
-  /**
-   * @param {HTMLElement} stage
-   * @param {object} [options]
-   * @param {boolean} [options.panZoom=true]   liga pan e zoom com o mouse
-   * @param {boolean} [options.editable=false] mostra controles de edição nos cartões e permite editar
-   * @param {boolean} [options.canHide=false]  mostra controle de ocultar/revelar (só Mestre)
-   * @param {boolean} [options.allowDrop=false] aceita soltar documentos (edição ou sugestão)
-   * @param {{ edit?: string, open?: string, remove?: string, reveal?: string, hide?: string, hiddenBadge?: string, pinHint?: string }} [options.labels]
-   */
   constructor(stage, { panZoom = true, editable = false, canHide = false, allowDrop = false, labels = {} } = {}) {
     super();
     this.stage = stage;
@@ -44,8 +31,12 @@ export class BoardRenderer extends EventTarget {
     };
     this.view = { x: 0, y: 0, zoom: 1 };
     this.data = null;
-    /** @type {{ kind: "node"|"link"|null, id: string|null }} */
-    this.selection = { kind: null, id: null };
+    /** @type {Set<string>} */
+    this.selectedNodeIds = new Set();
+    /** @type {string|null} */
+    this.selectedLinkId = null;
+    this.searchQuery = "";
+    this.focusMode = false;
     /** Posições temporárias durante arrasto (sem mutar this.data). */
     this.livePositions = new Map();
     /** @type {Map<string, HTMLElement>} */
@@ -66,6 +57,18 @@ export class BoardRenderer extends EventTarget {
 
   get doc() {
     return this.stage.ownerDocument;
+  }
+
+  /** Compatível com seleção simples e múltipla. */
+  get selection() {
+    if (this.selectedNodeIds.size) {
+      const ids = [...this.selectedNodeIds];
+      return { kind: "node", id: ids[0], ids };
+    }
+    if (this.selectedLinkId) {
+      return { kind: "link", id: this.selectedLinkId, ids: [this.selectedLinkId] };
+    }
+    return { kind: null, id: null, ids: [] };
   }
 
   setEditable(editable, { canHide = this.canHide, allowDrop = this.allowDrop } = {}) {
@@ -95,7 +98,10 @@ export class BoardRenderer extends EventTarget {
     this.labelsLayer.className = "adv-link-labels";
     this.presenceLayer = d.createElement("div");
     this.presenceLayer.className = "adv-presence";
-    this.world.append(this.nodesLayer, this.svg, this.labelsLayer, this.presenceLayer);
+    this.marqueeEl = d.createElement("div");
+    this.marqueeEl.className = "adv-marquee";
+    this.marqueeEl.hidden = true;
+    this.world.append(this.nodesLayer, this.svg, this.labelsLayer, this.presenceLayer, this.marqueeEl);
     this.stage.replaceChildren(this.world);
     this.applyView();
   }
@@ -118,13 +124,11 @@ export class BoardRenderer extends EventTarget {
     this.stage.style.setProperty("--adv-py", `${y}px`);
   }
 
-  /** Zoom pelo centro da área visível. */
   zoomBy(factor) {
     const { width, height } = this.stage.getBoundingClientRect();
     this.setView(zoomAt(this.view, width / 2, height / 2, factor));
   }
 
-  /** Centro atual da tela em coordenadas do quadro. */
   viewportCenter() {
     const { width, height } = this.stage.getBoundingClientRect();
     return {
@@ -133,11 +137,18 @@ export class BoardRenderer extends EventTarget {
     };
   }
 
-  /** Enquadra todos os cartões (ou centraliza a origem se o quadro estiver vazio). */
-  fit() {
+  /** Enquadra todos os cartões (ou um subconjunto de ids). */
+  fit(nodeIds = null) {
     const { width, height } = this.stage.getBoundingClientRect();
-    const nodes = this.data ? Object.values(this.data.nodes) : [];
-    this.setView(fitView(nodesBounds(nodes, POLAROID), width, height));
+    let nodes = [];
+    if (this.data) {
+      if (nodeIds && nodeIds.length) {
+        nodes = nodeIds.map(id => this.data.nodes[id]).filter(Boolean);
+      } else {
+        nodes = Object.values(this.data.nodes);
+      }
+    }
+    this.setView(fitView(nodesBounds(nodes), width, height));
   }
 
   #bindPanZoom() {
@@ -146,7 +157,8 @@ export class BoardRenderer extends EventTarget {
 
     stage.addEventListener("pointerdown", event => {
       const onInteractive = event.target.closest?.(".adv-node, .adv-string-group, .adv-link-label");
-      const pan = (event.button === 1) || (event.button === 0 && !onInteractive);
+      // Shift + botão esquerdo no fundo vazio é reservado para a caixa de seleção múltipla (marquee).
+      const pan = (event.button === 1) || (event.button === 0 && !onInteractive && !event.shiftKey);
       if (!pan) return;
       event.preventDefault();
       drag = { id: event.pointerId, sx: event.clientX, sy: event.clientY, vx: this.view.x, vy: this.view.y };
@@ -179,51 +191,154 @@ export class BoardRenderer extends EventTarget {
   }
 
   /* ---------------------------------------- */
-  /*  Seleção e prévia ao vivo                 */
+  /*  Seleção múltipla, busca e foco          */
   /* ---------------------------------------- */
 
   select(kind, id) {
-    if (this.selection.kind === kind && this.selection.id === id) return;
-    this.#clearSelectionClasses();
-    this.selection = { kind, id };
-    if (kind === "node" && id) {
-      this.nodeEls.get(id)?.classList.add("adv-selected");
-    } else if (kind === "link" && id) {
-      const entry = this.linkEls.get(id);
-      entry?.group.classList.add("adv-selected");
-      entry?.labelEl?.classList.add("adv-selected");
+    if (kind === "node" && id) return this.selectNodes([id]);
+    if (kind === "link" && id) return this.selectLink(id);
+    this.clearSelection();
+  }
+
+  selectNode(id, { toggle = false, additive = false } = {}) {
+    if (!id) return this.clearSelection();
+    this.selectedLinkId = null;
+    if (toggle) {
+      if (this.selectedNodeIds.has(id)) this.selectedNodeIds.delete(id);
+      else this.selectedNodeIds.add(id);
+    } else if (additive) {
+      this.selectedNodeIds.add(id);
+    } else {
+      this.selectedNodeIds = new Set([id]);
     }
-    this.dispatchEvent(new CustomEvent("selectionchange", { detail: { ...this.selection } }));
+    this.#applySelectionDOM();
+  }
+
+  selectNodes(ids) {
+    this.selectedLinkId = null;
+    this.selectedNodeIds = new Set((ids ?? []).filter(id => this.nodeEls.has(id) || (this.data && id in this.data.nodes)));
+    this.#applySelectionDOM();
+  }
+
+  selectLink(id) {
+    this.selectedNodeIds.clear();
+    this.selectedLinkId = id || null;
+    this.#applySelectionDOM();
   }
 
   clearSelection() {
-    this.select(null, null);
+    if (!this.selectedNodeIds.size && !this.selectedLinkId) return;
+    this.selectedNodeIds.clear();
+    this.selectedLinkId = null;
+    this.#applySelectionDOM();
   }
 
-  #clearSelectionClasses() {
-    for (const el of this.nodeEls.values()) el.classList.remove("adv-selected");
-    for (const entry of this.linkEls.values()) {
-      entry.group.classList.remove("adv-selected");
-      entry.labelEl?.classList.remove("adv-selected");
+  #applySelectionDOM() {
+    for (const [id, el] of this.nodeEls) {
+      el.classList.toggle("adv-selected", this.selectedNodeIds.has(id));
     }
+    for (const [id, entry] of this.linkEls) {
+      const active = this.selectedLinkId === id;
+      entry.group.classList.toggle("adv-selected", active);
+      entry.labelEl?.classList.toggle("adv-selected", active);
+    }
+    this.applyHighlights();
+    this.dispatchEvent(new CustomEvent("selectionchange", { detail: this.selection }));
   }
 
-  /** Move um cartão só na tela (60fps durante arrasto) e atualiza os fios ligados a ele. */
+  setSearchQuery(query) {
+    this.searchQuery = String(query ?? "");
+    return this.applyHighlights();
+  }
+
+  setFocusMode(enabled) {
+    this.focusMode = !!enabled;
+    return this.applyHighlights();
+  }
+
+  /**
+   * Aplica destaque de busca e modo Focar (esmaece o que não bate com a busca
+   * ou o que não está ligado ao cartão selecionado).
+   * @returns {{ matchNodeIds: string[] }}
+   */
+  applyHighlights() {
+    const query = this.searchQuery.trim();
+    let keepNodes = null;
+    let keepLinks = null;
+    let searchNodeIds = new Set();
+
+    if (query && this.data) {
+      const m = matchBoardSearch(this.data.nodes, this.data.links, query);
+      searchNodeIds = m.nodeIds;
+      keepNodes = m.nodeIds;
+      keepLinks = m.linkIds;
+    }
+
+    if (this.focusMode && this.selectedNodeIds.size && this.data) {
+      const nb = connectedNeighborhood(this.selectedNodeIds, this.data.links);
+      if (keepNodes) {
+        keepNodes = new Set([...keepNodes].filter(id => nb.nodeIds.has(id)));
+        keepLinks = new Set([...keepLinks].filter(id => nb.linkIds.has(id)));
+      } else {
+        keepNodes = nb.nodeIds;
+        keepLinks = nb.linkIds;
+      }
+    }
+
+    for (const [id, el] of this.nodeEls) {
+      el.classList.toggle("adv-search-match", query.length > 0 && searchNodeIds.has(id));
+      el.classList.toggle("adv-dimmed", keepNodes !== null && !keepNodes.has(id));
+    }
+    for (const [id, entry] of this.linkEls) {
+      const dim = keepLinks !== null && !keepLinks.has(id);
+      entry.group.classList.toggle("adv-dimmed", dim);
+      entry.labelEl?.classList.toggle("adv-dimmed", dim);
+    }
+    return { matchNodeIds: [...searchNodeIds] };
+  }
+
+  setMarquee(rect) {
+    const x = Math.min(rect.x1, rect.x2);
+    const y = Math.min(rect.y1, rect.y2);
+    const w = Math.abs(rect.x2 - rect.x1);
+    const h = Math.abs(rect.y2 - rect.y1);
+    this.marqueeEl.style.left = `${x}px`;
+    this.marqueeEl.style.top = `${y}px`;
+    this.marqueeEl.style.width = `${w}px`;
+    this.marqueeEl.style.height = `${h}px`;
+    this.marqueeEl.hidden = false;
+  }
+
+  clearMarquee() {
+    this.marqueeEl.hidden = true;
+  }
+
+  /* ---------------------------------------- */
+  /*  Posições ao vivo e fio de prévia        */
+  /* ---------------------------------------- */
+
   setNodePosition(id, x, y) {
-    const el = this.nodeEls.get(id);
-    if (!el) return;
-    this.livePositions.set(id, { x, y });
-    el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
-    this.#refreshConnectedLinks(id);
+    this.setNodesPositions({ [id]: { x, y } });
   }
 
-  /** Limpa a posição temporária de arrasto de um cartão. */
-  clearLivePosition(id) {
-    this.livePositions.delete(id);
+  /** Move um ou vários cartões na tela (60fps durante arrasto) e atualiza os fios ligados. */
+  setNodesPositions(positions) {
+    const touched = new Set();
+    for (const [id, pos] of Object.entries(positions)) {
+      const el = this.nodeEls.get(id);
+      if (!el) continue;
+      this.livePositions.set(id, { x: pos.x, y: pos.y });
+      el.style.left = `${pos.x}px`;
+      el.style.top = `${pos.y}px`;
+      touched.add(id);
+    }
+    if (touched.size) this.#refreshConnectedLinks(touched);
   }
 
-  /** Posição efetiva (temporária durante arrasto ou salva no documento). */
+  clearLivePositions() {
+    this.livePositions.clear();
+  }
+
   getNodePosition(id) {
     const live = this.livePositions.get(id);
     if (live) return live;
@@ -231,11 +346,18 @@ export class BoardRenderer extends EventTarget {
     return node ? { x: node.x, y: node.y } : null;
   }
 
-  /** Mostra o fio elástico enquanto o usuário arrasta a partir de um alfinete. */
+  /** Retorna nó com posição efetiva (para calcular `pinPoint` com `node.kind`). */
+  #effectiveNode(id) {
+    const node = this.data?.nodes?.[id];
+    if (!node) return null;
+    const live = this.livePositions.get(id);
+    return live ? { ...node, x: live.x, y: live.y } : node;
+  }
+
   setPreviewLink(fromId, targetPoint, style = {}) {
-    const pos = this.getNodePosition(fromId);
-    if (!pos) return;
-    const a = pinPoint(pos);
+    const fromNode = this.#effectiveNode(fromId);
+    if (!fromNode) return;
+    const a = pinPoint(fromNode);
     this.previewPath.setAttribute("d", stringPath(a, targetPoint));
     this.previewPath.style.setProperty("--adv-string", String(style.color || "#b3121b"));
     const dash = dashArray(style.dash || "solid");
@@ -253,21 +375,23 @@ export class BoardRenderer extends EventTarget {
   /*  Conteúdo                                 */
   /* ---------------------------------------- */
 
-  /**
-   * Sincroniza o DOM com os dados do quadro: cria, atualiza e remove só o que mudou.
-   * @param {object} data  o `system` da página (BoardData)
-   */
   sync(data) {
     this.data = data;
     this.livePositions.clear();
     this.stage.dataset.theme = data.theme;
 
     const seen = new Set();
+    let selectionChanged = false;
     for (const [id, node] of Object.entries(data.nodes)) {
       seen.add(id);
+      const kind = node.kind || "polaroid";
       let el = this.nodeEls.get(id);
+      if (el && el.dataset.kind !== kind) {
+        el.remove();
+        el = null;
+      }
       if (!el) {
-        el = this.#createNode(id);
+        el = this.#createNode(id, kind);
         this.nodeEls.set(id, el);
         this.nodesLayer.append(el);
       }
@@ -280,17 +404,20 @@ export class BoardRenderer extends EventTarget {
       if (!seen.has(id)) {
         el.remove();
         this.nodeEls.delete(id);
-        if (this.selection.kind === "node" && this.selection.id === id) this.clearSelection();
+        if (this.selectedNodeIds.delete(id)) selectionChanged = true;
       }
     }
-    this.#syncLinks(data);
+    if (this.#syncLinks(data)) selectionChanged = true;
+    this.applyHighlights();
+    if (selectionChanged) this.dispatchEvent(new CustomEvent("selectionchange", { detail: this.selection }));
   }
 
-  #createNode(id) {
+  #createNode(id, kind) {
     const d = this.doc;
     const el = d.createElement("figure");
-    el.className = "adv-node adv-polaroid";
+    el.className = `adv-node adv-${kind}`;
     el.dataset.nodeId = id;
+    el.dataset.kind = kind;
 
     const pin = d.createElement("span");
     pin.className = "adv-pin";
@@ -312,20 +439,53 @@ export class BoardRenderer extends EventTarget {
     hiddenTag.innerHTML = `<i class="fa-solid fa-eye-slash"></i>`;
     hiddenTag.title = this.labels.hiddenBadge;
 
-    const photo = d.createElement("div");
-    photo.className = "adv-photo";
-    const img = d.createElement("img");
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.draggable = false;
-    img.alt = "";
-    img.addEventListener("error", () => {
-      if (!img.src.endsWith(PLACEHOLDER)) { img.src = PLACEHOLDER; el.classList.add("adv-missing"); }
-    });
-    photo.append(img);
+    el.append(pin, hiddenTag, actions);
 
-    const caption = d.createElement("figcaption");
-    el.append(pin, hiddenTag, actions, photo, caption);
+    if (kind === "polaroid") {
+      const photo = d.createElement("div");
+      photo.className = "adv-photo";
+      const img = d.createElement("img");
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.draggable = false;
+      img.alt = "";
+      img.addEventListener("error", () => {
+        if (!img.src.endsWith(PLACEHOLDER)) { img.src = PLACEHOLDER; el.classList.add("adv-missing"); }
+      });
+      photo.append(img);
+      const caption = d.createElement("figcaption");
+      el.append(photo, caption);
+    } else if (kind === "note") {
+      const title = d.createElement("div");
+      title.className = "adv-note-title";
+      const body = d.createElement("div");
+      body.className = "adv-note-body";
+      el.append(title, body);
+    } else if (kind === "clipping") {
+      const head = d.createElement("div");
+      head.className = "adv-clipping-head";
+      const bodyWrap = d.createElement("div");
+      bodyWrap.className = "adv-clipping-main";
+      const thumb = d.createElement("img");
+      thumb.className = "adv-clipping-thumb";
+      thumb.loading = "lazy";
+      thumb.draggable = false;
+      thumb.hidden = true;
+      const body = d.createElement("div");
+      body.className = "adv-clipping-body";
+      bodyWrap.append(thumb, body);
+      el.append(head, bodyWrap);
+    } else if (kind === "question") {
+      const mark = d.createElement("div");
+      mark.className = "adv-question-mark";
+      mark.textContent = "?";
+      const title = d.createElement("div");
+      title.className = "adv-question-title";
+      const body = d.createElement("div");
+      body.className = "adv-question-body";
+      el.append(mark, title, body);
+    }
+
     return el;
   }
 
@@ -344,37 +504,65 @@ export class BoardRenderer extends EventTarget {
   }
 
   #updateNode(el, node) {
+    const kind = node.kind || "polaroid";
     el.style.left = `${node.x}px`;
     el.style.top = `${node.y}px`;
     el.style.setProperty("--adv-rot", `${node.rotation}deg`);
     el.style.setProperty("--adv-pin", String(node.pin || "#b3121b"));
     el.classList.toggle("adv-linked-doc", !!node.uuid);
     el.classList.toggle("adv-hidden", !!node.hidden);
-    const img = el.querySelector("img");
-    const src = node.img || PLACEHOLDER;
-    if (img.getAttribute("src") !== src) {
-      el.classList.remove("adv-missing");
-      img.src = src;
-    }
-    img.alt = node.caption;
-    const caption = el.querySelector("figcaption");
-    if (caption.textContent !== node.caption) caption.textContent = node.caption;
+    el.classList.toggle("adv-selected", this.selectedNodeIds.has(el.dataset.nodeId));
     if (node.uuid) el.dataset.uuid = node.uuid;
     else delete el.dataset.uuid;
+
+    if (kind === "polaroid") {
+      const img = el.querySelector(".adv-photo img");
+      const src = node.img || PLACEHOLDER;
+      if (img.getAttribute("src") !== src) {
+        el.classList.remove("adv-missing");
+        img.src = src;
+      }
+      img.alt = node.caption;
+      const caption = el.querySelector("figcaption");
+      if (caption.textContent !== node.caption) caption.textContent = node.caption;
+    } else if (kind === "note") {
+      el.style.setProperty("--adv-note-bg", String(node.color || DEFAULT_NOTE_COLOR));
+      const title = el.querySelector(".adv-note-title");
+      const body = el.querySelector(".adv-note-body");
+      title.textContent = node.caption;
+      title.hidden = !node.caption;
+      body.textContent = node.body || "";
+    } else if (kind === "clipping") {
+      el.querySelector(".adv-clipping-head").textContent = node.caption;
+      el.querySelector(".adv-clipping-body").textContent = node.body || "";
+      const thumb = el.querySelector(".adv-clipping-thumb");
+      if (node.img) {
+        if (thumb.getAttribute("src") !== node.img) thumb.src = node.img;
+        thumb.hidden = false;
+      } else {
+        thumb.hidden = true;
+      }
+    } else if (kind === "question") {
+      el.style.setProperty("--adv-question-accent", String(node.color || DEFAULT_QUESTION_COLOR));
+      el.querySelector(".adv-question-title").textContent = node.caption || "?";
+      const body = el.querySelector(".adv-question-body");
+      body.textContent = node.body || "";
+      body.hidden = !node.body;
+    }
   }
 
   #syncLinks(data) {
     const seen = new Set();
+    let selectionChanged = false;
     for (const [id, link] of Object.entries(data.links)) {
-      const a = this.getNodePosition(link.from);
-      const b = this.getNodePosition(link.to);
+      const a = this.#effectiveNode(link.from);
+      const b = this.#effectiveNode(link.to);
       if (!a || !b || link.from === link.to) continue;
       seen.add(id);
       let entry = this.linkEls.get(id);
       if (!entry) {
         entry = this.#createLink(id);
         this.linkEls.set(id, entry);
-        // Insere antes do fio de prévia para a prévia ficar sempre por cima.
         this.svg.insertBefore(entry.group, this.previewPath);
       }
       this.#updateLink(id, entry, link, data);
@@ -384,9 +572,13 @@ export class BoardRenderer extends EventTarget {
         entry.group.remove();
         entry.labelEl?.remove();
         this.linkEls.delete(id);
-        if (this.selection.kind === "link" && this.selection.id === id) this.clearSelection();
+        if (this.selectedLinkId === id) {
+          this.selectedLinkId = null;
+          selectionChanged = true;
+        }
       }
     }
+    return selectionChanged;
   }
 
   #createLink(id) {
@@ -404,15 +596,16 @@ export class BoardRenderer extends EventTarget {
   }
 
   #updateLink(id, entry, link, data) {
-    const posA = this.getNodePosition(link.from);
-    const posB = this.getNodePosition(link.to);
-    if (!posA || !posB) return;
-    const a = pinPoint(posA);
-    const b = pinPoint(posB);
+    const nodeA = this.#effectiveNode(link.from);
+    const nodeB = this.#effectiveNode(link.to);
+    if (!nodeA || !nodeB) return;
+    const a = pinPoint(nodeA);
+    const b = pinPoint(nodeB);
     const dAttr = stringPath(a, b);
     const style = data.legend[link.type] ?? Object.values(data.legend)[0] ?? { color: "#b3121b", dash: "solid" };
 
     entry.group.classList.toggle("adv-hidden", !!link.hidden);
+    entry.group.classList.toggle("adv-selected", this.selectedLinkId === id);
     entry.hit.setAttribute("d", dAttr);
     entry.line.setAttribute("d", dAttr);
     entry.line.style.setProperty("--adv-string", String(style.color || "#b3121b"));
@@ -435,17 +628,17 @@ export class BoardRenderer extends EventTarget {
       entry.labelEl.style.top = `${mid.y}px`;
       entry.labelEl.style.setProperty("--adv-string", String(style.color || "#b3121b"));
       entry.labelEl.classList.toggle("adv-hidden", !!link.hidden);
-      entry.labelEl.classList.toggle("adv-selected", this.selection.kind === "link" && this.selection.id === id);
+      entry.labelEl.classList.toggle("adv-selected", this.selectedLinkId === id);
     } else if (entry.labelEl) {
       entry.labelEl.remove();
       entry.labelEl = null;
     }
   }
 
-  #refreshConnectedLinks(nodeId) {
+  #refreshConnectedLinks(touchedNodeIds) {
     if (!this.data) return;
     for (const [id, link] of Object.entries(this.data.links)) {
-      if (link.from !== nodeId && link.to !== nodeId) continue;
+      if (!touchedNodeIds.has(link.from) && !touchedNodeIds.has(link.to)) continue;
       const entry = this.linkEls.get(id);
       if (entry) this.#updateLink(id, entry, link, this.data);
     }
@@ -461,7 +654,6 @@ export class BoardRenderer extends EventTarget {
     return t;
   }
 
-  /** Mostra ou move o cursor de outro jogador em coordenadas do quadro. */
   setRemoteCursor(userId, { name = "", color = "#e6b85c", x = 0, y = 0 } = {}) {
     if (!userId || !this.presenceLayer) return;
     let entry = this.cursors.get(userId);
@@ -495,7 +687,6 @@ export class BoardRenderer extends EventTarget {
     this.cursors.delete(userId);
   }
 
-  /** Exibe um anel pulsante de ping no quadro (e destaca o cartão se `nodeId` for informado). */
   showPing({ x = 0, y = 0, color = "#e6b85c", name = "", nodeId = null } = {}) {
     if (!this.presenceLayer) return;
     let px = x;
@@ -503,8 +694,9 @@ export class BoardRenderer extends EventTarget {
     const cardEl = nodeId ? this.nodeEls.get(nodeId) : null;
     if (cardEl && this.data?.nodes?.[nodeId]) {
       const n = this.data.nodes[nodeId];
-      px = n.x + POLAROID.width / 2;
-      py = n.y + POLAROID.height / 2;
+      const m = cardMetricsOf(n.kind);
+      px = n.x + m.width / 2;
+      py = n.y + m.height / 2;
       cardEl.classList.remove("adv-pinged");
       void cardEl.offsetWidth;
       cardEl.classList.add("adv-pinged");
@@ -527,7 +719,6 @@ export class BoardRenderer extends EventTarget {
     this.#trackTimer(() => ring.remove(), 1800);
   }
 
-  /** Destaca um cartão enquanto outro usuário o está arrastando. */
   setRemoteHold(userId, { nodeId = null, name = "", color = "#e6b85c" } = {}) {
     if (!userId) return;
     const prev = this.holds.get(userId);
@@ -554,7 +745,6 @@ export class BoardRenderer extends EventTarget {
     this.holds.set(userId, { nodeId, badgeEl, timer });
   }
 
-  /** Dispara a animação de revelação (pregar + brilho) em um ou mais cartões. */
   animateReveal(nodeIds = []) {
     for (const id of nodeIds) {
       const el = this.nodeEls.get(id);

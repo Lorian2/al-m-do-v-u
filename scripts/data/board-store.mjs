@@ -3,7 +3,7 @@
  * Toda alteração usa caminhos por chave (`system.nodes.<id>...`) e `ForcedDeletion` do V14
  * para evitar que dois jogadores editando ao mesmo tempo apaguem o trabalho um do outro.
  */
-import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, STRING_DASHES } from "../constants.mjs";
+import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, NODE_KINDS, STRING_DASHES } from "../constants.mjs";
 import {
   clampRotation, findConnectedLinkIds, findExistingLink, randomRotation, roundCoord, sortedLegendEntries
 } from "./board-ops.mjs";
@@ -71,12 +71,14 @@ export function resolveLinkTarget(page, id) {
 
 function serializeNode(node) {
   return {
-    kind: node.kind ?? "polaroid",
+    kind: NODE_KINDS.includes(node.kind) ? node.kind : "polaroid",
     x: roundCoord(node.x),
     y: roundCoord(node.y),
     rotation: clampRotation(Number(node.rotation ?? 0)),
     img: node.img || null,
     caption: String(node.caption ?? "").trim(),
+    body: String(node.body ?? "").trim(),
+    color: node.color ? String(node.color) : null,
     uuid: node.uuid || null,
     pin: String(node.pin || DEFAULT_PIN),
     author: node.author || game.user.id,
@@ -98,9 +100,10 @@ function serializeLink(link) {
 /*  Cartões                                 */
 /* ---------------------------------------- */
 
-/** Cria uma nova polaroid no quadro (ou nos bastidores, se `hidden: true` pelo Mestre). */
-export async function addPolaroid(page, {
-  x = 0, y = 0, img = null, caption = "", uuid = null, pin = DEFAULT_PIN, rotation = null, hidden = false, author = null
+/** Cria um novo cartão (polaroid, post-it, recorte ou pergunta) no quadro ou nos bastidores. */
+export async function addNode(page, {
+  kind = "polaroid", x = 0, y = 0, img = null, caption = "", body = "", color = null,
+  uuid = null, pin = DEFAULT_PIN, rotation = null, hidden = false, author = null
 } = {}) {
   let target = page;
   if (hidden) {
@@ -113,12 +116,14 @@ export async function addPolaroid(page, {
 
   const id = foundry.utils.randomID();
   const node = {
-    kind: "polaroid",
+    kind: NODE_KINDS.includes(kind) ? kind : "polaroid",
     x: roundCoord(x),
     y: roundCoord(y),
     rotation: rotation == null ? randomRotation() : clampRotation(rotation),
     img: img || null,
     caption: String(caption ?? "").trim(),
+    body: String(body ?? "").trim(),
+    color: color ? String(color) : null,
     uuid: uuid || null,
     pin: String(pin || DEFAULT_PIN),
     author: author || game.user.id,
@@ -129,26 +134,48 @@ export async function addPolaroid(page, {
   return { id, node, hidden: !!hidden };
 }
 
+/** Alias de compatibilidade: cria uma nova polaroid no quadro (ou nos bastidores). */
+export async function addPolaroid(page, opts = {}) {
+  return addNode(page, { ...opts, kind: "polaroid" });
+}
+
 /** Move um cartão para (x, y) sem sobrescrever outros campos (funciona para público ou bastidores). */
 export async function moveNode(page, id, x, y) {
-  const found = resolveNodeTarget(page, id);
-  if (!found) return false;
-  if (!ensureEditable(found.target)) return false;
-  await found.target.update({
-    [`system.nodes.${id}.x`]: roundCoord(x),
-    [`system.nodes.${id}.y`]: roundCoord(y)
-  });
+  return moveNodes(page, { [id]: { x, y } });
+}
+
+/** Move vários cartões em lote (uma única gravação por página atingida). */
+export async function moveNodes(page, positions = {}) {
+  const pubUpdate = {};
+  const bsUpdate = {};
+  let bs = null;
+  for (const [id, pos] of Object.entries(positions)) {
+    const found = resolveNodeTarget(page, id);
+    if (!found || !found.target.isOwner) continue;
+    const bag = found.hidden ? bsUpdate : pubUpdate;
+    if (found.hidden) bs = found.target;
+    bag[`system.nodes.${id}.x`] = roundCoord(pos.x);
+    bag[`system.nodes.${id}.y`] = roundCoord(pos.y);
+  }
+  const pubHas = Object.keys(pubUpdate).length > 0;
+  const bsHas = Object.keys(bsUpdate).length > 0;
+  if (!pubHas && !bsHas) return false;
+  if (pubHas) await page.update(pubUpdate);
+  if (bsHas && bs) await bs.update(bsUpdate);
   return true;
 }
 
-/** Atualiza campos específicos de uma polaroid (pública ou dos bastidores). */
+/** Atualiza campos específicos de um cartão (público ou dos bastidores). */
 export async function updateNode(page, id, patch = {}) {
   const found = resolveNodeTarget(page, id);
   if (!found) return false;
   if (!ensureEditable(found.target)) return false;
   const update = {};
+  if ("kind" in patch && NODE_KINDS.includes(patch.kind)) update[`system.nodes.${id}.kind`] = patch.kind;
   if ("img" in patch) update[`system.nodes.${id}.img`] = patch.img || null;
   if ("caption" in patch) update[`system.nodes.${id}.caption`] = String(patch.caption ?? "").trim();
+  if ("body" in patch) update[`system.nodes.${id}.body`] = String(patch.body ?? "").trim();
+  if ("color" in patch) update[`system.nodes.${id}.color`] = patch.color ? String(patch.color) : null;
   if ("pin" in patch) update[`system.nodes.${id}.pin`] = String(patch.pin || DEFAULT_PIN);
   if ("rotation" in patch) update[`system.nodes.${id}.rotation`] = clampRotation(Number(patch.rotation));
   if ("uuid" in patch) update[`system.nodes.${id}.uuid`] = patch.uuid || null;
@@ -156,7 +183,6 @@ export async function updateNode(page, id, patch = {}) {
   if ("y" in patch) update[`system.nodes.${id}.y`] = roundCoord(patch.y);
   if (Object.keys(update).length) await found.target.update(update);
 
-  // Mudança de visibilidade (público <-> bastidores) solicitada pelo Mestre
   if ("hidden" in patch && game.user.isGM && Boolean(patch.hidden) !== found.hidden) {
     if (patch.hidden) await hideNode(page, id);
     else await revealNode(page, id);
@@ -164,30 +190,44 @@ export async function updateNode(page, id, patch = {}) {
   return true;
 }
 
-/** Remove um cartão e todos os fios presos a ele (inclusive fios de bastidores ligados a um cartão público). */
+/** Remove um cartão e todos os fios presos a ele. */
 export async function deleteNode(page, id) {
-  const found = resolveNodeTarget(page, id);
-  if (!found) return false;
-  if (!ensureEditable(found.target)) return false;
+  return deleteNodes(page, [id]);
+}
 
-  const update = { [`system.nodes.${id}`]: del() };
-  for (const linkId of findConnectedLinkIds(found.target.system.links, id)) {
-    update[`system.links.${linkId}`] = del();
-  }
-  await found.target.update(update);
+/** Remove vários cartões (e todos os fios presos a eles) em lote com `ForcedDeletion`. */
+export async function deleteNodes(page, ids = []) {
+  const list = [...new Set(ids)].filter(Boolean);
+  if (!list.length) return false;
+  const pubUpdate = {};
+  const bsUpdate = {};
+  const bs = getBackstagePage(page);
 
-  // Se era um cartão público e há bastidores, limpa fios ocultos que tocavam esse cartão.
-  if (!found.hidden) {
-    const bs = getBackstagePage(page);
-    if (bs) {
-      const bsLinks = findConnectedLinkIds(bs.system.links, id);
-      if (bsLinks.length) {
-        const bsUpdate = {};
-        for (const linkId of bsLinks) bsUpdate[`system.links.${linkId}`] = del();
-        await bs.update(bsUpdate);
+  for (const id of list) {
+    const found = resolveNodeTarget(page, id);
+    if (!found || !found.target.isOwner) continue;
+    if (found.hidden) {
+      bsUpdate[`system.nodes.${id}`] = del();
+      for (const lid of findConnectedLinkIds(found.target.system.links, id)) {
+        bsUpdate[`system.links.${lid}`] = del();
+      }
+    } else {
+      pubUpdate[`system.nodes.${id}`] = del();
+      for (const lid of findConnectedLinkIds(page.system.links, id)) {
+        pubUpdate[`system.links.${lid}`] = del();
+      }
+      if (bs) {
+        for (const lid of findConnectedLinkIds(bs.system.links, id)) {
+          bsUpdate[`system.links.${lid}`] = del();
+        }
       }
     }
   }
+  const pubHas = Object.keys(pubUpdate).length > 0;
+  const bsHas = Object.keys(bsUpdate).length > 0;
+  if (!pubHas && !bsHas) return false;
+  if (pubHas) await page.update(pubUpdate);
+  if (bsHas && bs) await bs.update(bsUpdate);
   return true;
 }
 

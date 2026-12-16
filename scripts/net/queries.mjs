@@ -4,9 +4,9 @@
  *  - Sugerir uma Polaroid em um quadro onde o jogador é apenas Observador.
  *  - Criar um quadro pessoal quando o jogador não tem permissão de criar diários.
  */
-import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, MODULE_ID } from "../constants.mjs";
+import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, MODULE_ID, NODE_KINDS } from "../constants.mjs";
 import { clampRotation, roundCoord } from "../data/board-ops.mjs";
-import { addPolaroid } from "../data/board-store.mjs";
+import { addNode } from "../data/board-store.mjs";
 import { createBoard } from "../util.mjs";
 
 const { LIMITED, OBSERVER } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
@@ -42,10 +42,13 @@ async function handleSuggestPolaroid(queryData, queryOptions = {}) {
   }
 
   const card = {
+    kind: NODE_KINDS.includes(raw.kind) ? raw.kind : "polaroid",
     x: roundCoord(Number(raw.x ?? 0)),
     y: roundCoord(Number(raw.y ?? 0)),
     img: typeof raw.img === "string" && raw.img.trim() ? raw.img.trim() : null,
     caption: String(raw.caption ?? "").trim().slice(0, 240),
+    body: String(raw.body ?? "").trim().slice(0, 2000),
+    color: typeof raw.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color : null,
     pin: typeof raw.pin === "string" && /^#[0-9a-f]{6}$/i.test(raw.pin) ? raw.pin : DEFAULT_PIN,
     rotation: clampRotation(Number(raw.rotation ?? 0)),
     uuid: safeUuid,
@@ -71,7 +74,7 @@ async function handleSuggestPolaroid(queryData, queryOptions = {}) {
   }
 
   if (!accepted) return { accepted: false };
-  const created = await addPolaroid(board, card);
+  const created = await addNode(board, card);
   if (autoAccept && created) {
     ui.notifications.info(game.i18n.format("ALEM_DO_VEU.Query.AutoAcceptedGM", {
       user: sender.name,

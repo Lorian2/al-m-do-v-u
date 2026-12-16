@@ -35,19 +35,22 @@ export function wheelFactor(deltaY, deltaMode = 0) {
   return Math.exp(-step * 0.0015);
 }
 
+import { cardMetricsOf } from "../constants.mjs";
+
 /**
- * Retângulo que contém todos os cartões.
- * @param {Iterable<{x:number,y:number}>} nodes
- * @param {{width:number,height:number}} size  medida de um cartão
+ * Retângulo que contém todos os cartões (usa a medida de cada `node.kind` ou um `size` fixo).
+ * @param {Iterable<{x:number,y:number,kind?:string}>} nodes
+ * @param {{width:number,height:number}|null} [size]
  * @returns {{x:number,y:number,width:number,height:number}|null}
  */
-export function nodesBounds(nodes, size) {
+export function nodesBounds(nodes, size = null) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const n of nodes) {
+    const m = size ?? cardMetricsOf(n.kind);
     minX = Math.min(minX, n.x);
     minY = Math.min(minY, n.y);
-    maxX = Math.max(maxX, n.x + size.width);
-    maxY = Math.max(maxY, n.y + size.height);
+    maxX = Math.max(maxX, n.x + m.width);
+    maxY = Math.max(maxY, n.y + m.height);
   }
   if (minX === Infinity) return null;
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };

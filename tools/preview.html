@@ -64,10 +64,10 @@
       theme: "cork",
       legend: structuredClone(DEFAULT_LEGEND),
       nodes: {
-        n1: { kind: "polaroid", x: -240, y: -120, rotation: -3.5, img: svgPhoto("#231c18", "#9e533e", "CASE #04"), caption: "Dr. Helena Voss — desaparecida em 14/10", pin: "#b3121b", uuid: "Actor.demo1" },
-        n2: { kind: "polaroid", x: 110, y: -150, rotation: 2.2, img: svgPhoto("#181f24", "#4d6d82", "APT 4B"), caption: "Apartamento na Rua das Cinzas", pin: "#d49b2a", uuid: "Scene.demo2" },
-        n3: { kind: "polaroid", x: -40, y: 120, rotation: 1.4, img: svgPhoto("#261418", "#a8202b", "METROPOLIS"), caption: "O símbolo no espelho", pin: "#b3121b", uuid: null },
-        n4: { kind: "polaroid", x: 320, y: 70, rotation: -4.1, img: svgPhoto("#1b1a22", "#695b80", "TESTEMUNHA"), caption: "Porteiro — contradiz o horário", pin: "#1f4fa3", uuid: "Actor.demo4" }
+        n1: { kind: "polaroid", x: -290, y: -130, rotation: -3.5, img: svgPhoto("#231c18", "#9e533e", "CASE #04"), caption: "Dr. Helena Voss — desaparecida em 14/10", pin: "#b3121b", uuid: "Actor.demo1" },
+        n2: { kind: "clipping", x: 140, y: -170, rotation: 2.0, img: null, caption: "Diário da Cidade", body: "Moradores relatam sons metálicos vindos do porão do prédio na Rua das Cinzas após a meia-noite.", pin: "#d49b2a", uuid: null },
+        n3: { kind: "question", x: -45, y: 120, rotation: 0.6, color: "#b3121b", caption: "Quem abriu a porta em Metropolis?", body: "Todos os fios apontam para o espelho do 4B.", pin: "#b3121b", uuid: null },
+        n4: { kind: "note", x: 320, y: 80, rotation: -4.1, color: "#f3dc7a", caption: "Porteiro", body: "Contradiz o horário!\nDisse 22h, câmera mostra 00h14.", pin: "#1f4fa3", uuid: null }
       },
       links: {
         l1: { from: "n1", to: "n3", type: "confirmed", label: "mesmo glifo" },
@@ -85,11 +85,13 @@
       getActiveLinkStyle: () => sample.legend[linkTypeSelect.value] ?? sample.legend.confirmed
     });
 
-    renderer.addEventListener("nodemove", e => {
-      const n = sample.nodes[e.detail.id];
-      if (!n) return;
-      n.x = e.detail.x;
-      n.y = e.detail.y;
+    renderer.addEventListener("nodesmove", e => {
+      for (const [id, pos] of Object.entries(e.detail.positions)) {
+        const n = sample.nodes[id];
+        if (!n) continue;
+        n.x = pos.x;
+        n.y = pos.y;
+      }
       renderer.sync(sample);
     });
     renderer.addEventListener("linkcreate", e => {
@@ -103,9 +105,11 @@
       playPing();
       renderer.showPing({ x: e.detail.x, y: e.detail.y, nodeId: e.detail.nodeId, color: "#e6b85c", name: "Você" });
     });
-    renderer.addEventListener("nodedelete", e => {
-      delete sample.nodes[e.detail.id];
-      for (const lid of findConnectedLinkIds(sample.links, e.detail.id)) delete sample.links[lid];
+    renderer.addEventListener("nodesdelete", e => {
+      for (const id of e.detail.ids) {
+        delete sample.nodes[id];
+        for (const lid of findConnectedLinkIds(sample.links, id)) delete sample.links[lid];
+      }
       renderer.sync(sample);
     });
     renderer.addEventListener("linkdelete", e => {

@@ -46,7 +46,13 @@
     },
     "Hints": {
       "PinDrag": "Arraste até outro cartão para ligar um fio",
-      "BoardUsage": "Arraste alfinetes para ligar fios · Alt+Clique aponta (ping) · Solte fichas da barra"
+      "BoardUsage": "Arraste alfinetes para fios · Shift+Arraste seleciona vários · Alt+Clique aponta"
+    },
+    "CardKind": {
+      "polaroid": "Polaroid",
+      "note": "Post-it",
+      "clipping": "Recorte",
+      "question": "Hipótese"
     },
     "Presence": {
       "PingCard": "Apontar este cartão para a mesa (ping)"
@@ -55,7 +61,13 @@
       "SelectBoard": "Escolher quadro",
       "NewBoard": "Criar novo quadro",
       "AddPolaroid": "Polaroid",
-      "AddPolaroidTooltip": "Adicionar uma nova polaroid ao quadro",
+      "AddPolaroidTooltip": "Adicionar uma nova polaroid",
+      "AddNoteTooltip": "Adicionar um post-it",
+      "AddClippingTooltip": "Adicionar um recorte de jornal / documento",
+      "AddQuestionTooltip": "Adicionar uma pergunta / hipótese central",
+      "SearchPlaceholder": "Buscar pistas...",
+      "FocusTooltip": "Focar no cartão selecionado e nas ligações diretas dele",
+      "ExportPngTooltip": "Exportar o quadro público em PNG",
       "SuggestPolaroid": "Sugerir",
       "SuggestPolaroidTooltip": "Sugerir uma polaroid ao Mestre para adicionar neste quadro",
       "ToggleTheme": "Alternar tema (Cortiça noir / KULT)",
@@ -134,13 +146,37 @@
       "ResizeHandle": "Arraste para redimensionar"
     },
     "NodeEditor": {
-      "CreateTitle": "Nova Polaroid",
-      "EditTitle": "Editar Polaroid",
-      "SuggestTitle": "Sugerir Polaroid",
+      "CreateTitle": "Novo Cartão",
+      "EditTitle": "Editar Cartão",
+      "SuggestTitle": "Sugerir Cartão",
       "SendSuggestion": "Enviar sugestão",
       "Image": "Imagem",
-      "Caption": "Legenda",
-      "CaptionPlaceholder": "Quem, onde ou o que foi encontrado...",
+      "CaptionLabel": {
+        "polaroid": "Legenda",
+        "note": "Título (opcional)",
+        "clipping": "Manchete / Cabeçalho",
+        "question": "Pergunta / Hipótese"
+      },
+      "CaptionPlaceholder": {
+        "polaroid": "Quem, onde ou o que foi encontrado...",
+        "note": "Ex.: Lembrete, horário...",
+        "clipping": "Ex.: Desaparecimento na Rua das Cinzas",
+        "question": "Quem está por trás do culto?"
+      },
+      "BodyLabel": {
+        "polaroid": "Notas",
+        "note": "Anotação",
+        "clipping": "Texto do recorte",
+        "question": "Detalhes (opcional)"
+      },
+      "BodyPlaceholder": {
+        "polaroid": "",
+        "note": "Escreva sua nota rápida...",
+        "clipping": "Trecho do relatório, carta ou jornal...",
+        "question": "Teoria ou pistas que apontam para cá..."
+      },
+      "NoteColor": "Cor do papel",
+      "AccentColor": "Cor de destaque",
       "PinColor": "Alfinete",
       "Rotation": "Inclinação",
       "OpenDocument": "Abrir documento ligado",
@@ -188,6 +224,7 @@
       "SuggestionRejected": "O Mestre recusou a sugestão de polaroid.",
       "PersonalBoardsDisabled": "A criação de quadros pessoais está desativada neste mundo.",
       "QueryFailed": "Não foi possível completar o pedido ao Mestre: {error}",
+      "ExportedPng": "Quadro exportado como {file}.",
       "DocumentNotFound": "O documento ligado a este cartão não existe mais.",
       "NoPermission": "Você não tem permissão para abrir o documento ligado a este cartão."
     }
