@@ -49,8 +49,12 @@
       "BoardUsage": "Drag from one pin to another to tie strings · Drop documents from the sidebar"
     },
     "Toolbar": {
+      "SelectBoard": "Select board",
+      "NewBoard": "Create new board",
       "AddPolaroid": "Polaroid",
       "AddPolaroidTooltip": "Add a new polaroid to the board",
+      "SuggestPolaroid": "Suggest",
+      "SuggestPolaroidTooltip": "Suggest a polaroid for the GM to add to this board",
       "ToggleTheme": "Toggle theme (Noir corkboard / KULT)",
       "NodesTooltip": "Cards on board",
       "LinksTooltip": "Connected strings",
@@ -59,9 +63,53 @@
       "ResetZoom": "Reset zoom (100%)",
       "Fit": "Fit to board"
     },
+    "CreateBoard": {
+      "Title": "New Investigation Board",
+      "Name": "Board name",
+      "NamePlaceholder": "e.g. The Ash Street Case",
+      "Owner": "Owner (if personal)",
+      "Confirm": "Create board"
+    },
+    "Backstage": {
+      "AutoName": "{board} — Backstage",
+      "ModeLabel": "Hidden",
+      "ModeTooltip": "Backstage mode: new cards and strings are created hidden (GM only)",
+      "PreviewPlayerTooltip": "Temporarily hide backstage items (preview player view)",
+      "ShowBackstageTooltip": "Show backstage items on the board again",
+      "Reveal": "Reveal to players",
+      "Hide": "Move to backstage (hide)",
+      "HiddenBadge": "In backstage (GM only)",
+      "HiddenLabel": "Hidden (Backstage)",
+      "HiddenHint": "Stored on a GM-only page. Players do not receive this card until you reveal it.",
+      "HiddenLinkLabel": "Hidden string (Backstage)",
+      "HiddenLinkHint": "Only the GM sees this string until revealed.",
+      "EndpointsHiddenHint": "One of the connected cards is still hidden; reveal both cards before revealing this string.",
+      "RevealAllTooltip": "Reveal all hidden cards and strings",
+      "RevealAllTitle": "Reveal all backstage items",
+      "RevealAllPrompt": "Move {nodes} hidden card(s) and {links} hidden string(s) onto the public board?"
+    },
+    "Query": {
+      "SuggestTitle": "Polaroid Suggestion",
+      "SuggestPrompt": "{user} suggested adding the polaroid {caption} to board {board}. Approve?",
+      "Approve": "Add",
+      "Reject": "Reject",
+      "AutoAcceptedGM": "Polaroid suggested by {user} added to board {board}."
+    },
+    "Settings": {
+      "AllowPersonalBoards": {
+        "Name": "Allow player personal boards",
+        "Hint": "Players can create their own personal board (handled via the active GM if they lack Journal creation permissions)."
+      },
+      "AutoAcceptSuggestions": {
+        "Name": "Auto-accept suggestions",
+        "Hint": "When enabled, polaroids suggested by Observer players are added directly without prompting the GM."
+      }
+    },
     "NodeEditor": {
       "CreateTitle": "New Polaroid",
       "EditTitle": "Edit Polaroid",
+      "SuggestTitle": "Suggest Polaroid",
+      "SendSuggestion": "Send suggestion",
       "Image": "Image",
       "Caption": "Caption",
       "CaptionPlaceholder": "Who, where, or what was found...",
@@ -104,6 +152,13 @@
     "Notify": {
       "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
       "ReadOnlyBoard": "You have read-only access to this board.",
+      "GMOnly": "Only the GM can perform this action.",
+      "RevealEndpointsFirst": "Reveal both connected cards before revealing this string.",
+      "NoActiveGM": "No active GM connected to handle this request.",
+      "SuggestionApproved": "Your polaroid was added to the board!",
+      "SuggestionRejected": "The GM declined the polaroid suggestion.",
+      "PersonalBoardsDisabled": "Personal boards are disabled in this world.",
+      "QueryFailed": "Could not complete GM request: {error}",
       "DocumentNotFound": "The document linked to this card no longer exists.",
       "NoPermission": "You do not have permission to open the document linked to this card."
     }

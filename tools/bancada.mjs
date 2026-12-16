@@ -64,6 +64,47 @@ const uid = { gm: "gmgmgmgmgmgmgmgm", jogador: "jogadorjogadorjj" };
 const atores = fs.existsSync(path.join(dados, "atores.json")) ? ler("atores.json") : [];
 const primeiroAtor = atores[0] ? { ...atores[0], folder: null, ownership: { default: 3 }, _stats: undefined } : null;
 
+// Quando testa como jogador, pré-semeia um quadro Observador (somente leitura) + página de bastidores (sem permissão).
+const diariosIniciais = usuario === "jogador" ? [{
+  _id: "journaladvdemo01",
+  name: "Além do Véu — Quadros",
+  ownership: { default: 2 },
+  flags: { "alem-do-veu": { isContainer: true } },
+  pages: [
+    {
+      _id: "pageadvpublic001",
+      name: "Quadro Observador",
+      type: "alem-do-veu.board",
+      ownership: { default: 2 },
+      system: {
+        schemaVersion: 1,
+        scope: "group",
+        theme: "cork",
+        backstage: "JournalEntry.journaladvdemo01.JournalEntryPage.pageadvhidden001",
+        nodes: {
+          pub1: { kind: "polaroid", x: 10, y: 20, rotation: 0, img: "icons/svg/mystery-man.svg", caption: "Pista Pública", pin: "#b3121b", uuid: null, author: uid.gm, createdAt: 1 }
+        },
+        links: {}
+      }
+    },
+    {
+      _id: "pageadvhidden001",
+      name: "Quadro Observador — Bastidores",
+      type: "alem-do-veu.board",
+      ownership: { default: 0 },
+      system: {
+        schemaVersion: 1,
+        scope: "backstage",
+        theme: "cork",
+        nodes: {
+          sec1: { kind: "polaroid", x: 200, y: 20, rotation: 0, img: "icons/svg/mystery-man.svg", caption: "Segredo do Culto", pin: "#b3121b", uuid: null, author: uid.gm, createdAt: 2 }
+        },
+        links: {}
+      }
+    }
+  ]
+}] : [];
+
 const mundo = {
   userId: uid[usuario],
   release: { generation: 14, build: 364, channel: "stable", suffix: "", time: 0, node_version: 24, download: "", notes: "", maxGeneration: 14, maxStableGeneration: 14 },
@@ -76,7 +117,7 @@ const mundo = {
   systemUpdate: null, coreUpdate: {}, activeUsers: [uid[usuario]], packageWarnings: {}, serverTime: 0, documentTypes: {},
   settings: [],
   users: Object.entries(TIPOS).map(([n, role]) => ({ _id: uid[n], name: n, role, color: "#cc2929", character: null, pronouns: "", hotbar: {}, permissions: {}, flags: {} })),
-  actors: primeiroAtor ? [primeiroAtor] : [], items: [], messages: [], scenes: [], journal: [], folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: []
+  actors: primeiroAtor ? [primeiroAtor] : [], items: [], messages: [], scenes: [], journal: diariosIniciais, folders: [], macros: [], tables: [], playlists: [], combats: [], cards: [], packs: [], fog: []
 };
 
 const corpo = fs.readFileSync(path.join(cache, "templates/views/game.hbs"), "utf8");

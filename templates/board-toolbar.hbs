@@ -1,26 +1,61 @@
 <header class="adv-toolbar">
-  <div class="adv-toolbar-group adv-edit-controls">
+  <div class="adv-toolbar-group adv-board-controls">
+    <select class="adv-board-select" data-board-select aria-label="{{localize 'ALEM_DO_VEU.Toolbar.SelectBoard'}}">
+      {{#each boards}}
+        <option value="{{uuid}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
+    {{#if canCreateBoard}}
+      <button type="button" class="adv-btn" data-action="createBoard" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.NewBoard'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.NewBoard'}}">
+        <i class="fa-solid fa-plus"></i>
+      </button>
+    {{/if}}
+
+    <span class="adv-sep"></span>
+
     {{#if canEdit}}
       <button type="button" class="adv-btn adv-btn-primary" data-action="addPolaroid" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddPolaroidTooltip'}}">
         <i class="fa-solid fa-camera-retro"></i>
         <span>{{localize "ALEM_DO_VEU.Toolbar.AddPolaroid"}}</span>
       </button>
-      <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
+      <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
         <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
       </button>
       {{#if hasSelection}}
         <span class="adv-sep"></span>
-        <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}">
+        <button type="button" class="adv-btn" data-action="editSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Edit'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Edit'}}">
           <i class="fa-solid fa-pen"></i>
         </button>
-        <button type="button" class="adv-btn adv-btn-danger" data-action="deleteSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Delete'}}">
+        <button type="button" class="adv-btn adv-btn-danger" data-action="deleteSelected" data-tooltip="{{localize 'ALEM_DO_VEU.Common.Delete'}}" aria-label="{{localize 'ALEM_DO_VEU.Common.Delete'}}">
           <i class="fa-solid fa-trash"></i>
         </button>
       {{/if}}
+    {{else if canSuggest}}
+      <button type="button" class="adv-btn adv-btn-primary" data-action="suggestPolaroid" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.SuggestPolaroidTooltip'}}">
+        <i class="fa-solid fa-paper-plane"></i>
+        <span>{{localize "ALEM_DO_VEU.Toolbar.SuggestPolaroid"}}</span>
+      </button>
     {{/if}}
   </div>
 
-  <div class="adv-toolbar-group adv-stats">
+  <div class="adv-toolbar-group adv-mid-controls">
+    {{#if canUseBackstage}}
+      <button type="button" class="adv-btn adv-btn-backstage {{#if hiddenMode}}active{{/if}}" data-action="toggleHiddenMode" data-tooltip="{{localize 'ALEM_DO_VEU.Backstage.ModeTooltip'}}">
+        <i class="fa-solid fa-user-secret"></i>
+        <span>{{localize "ALEM_DO_VEU.Backstage.ModeLabel"}}</span>
+      </button>
+      <button type="button" class="adv-btn {{#unless showBackstage}}adv-btn-player-view{{/unless}}" data-action="toggleBackstageVisible" data-tooltip="{{#if showBackstage}}{{localize 'ALEM_DO_VEU.Backstage.PreviewPlayerTooltip'}}{{else}}{{localize 'ALEM_DO_VEU.Backstage.ShowBackstageTooltip'}}{{/if}}">
+        <i class="fa-solid {{#if showBackstage}}fa-eye{{else}}fa-eye-slash{{/if}}"></i>
+      </button>
+      {{#if hiddenTotal}}
+        <button type="button" class="adv-btn adv-btn-reveal" data-action="revealAll" data-tooltip="{{localize 'ALEM_DO_VEU.Backstage.RevealAllTooltip'}}">
+          <i class="fa-solid fa-sparkles"></i>
+          <span>{{hiddenTotal}}</span>
+        </button>
+      {{/if}}
+      <span class="adv-sep"></span>
+    {{/if}}
+
     <span class="adv-stat" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.NodesTooltip'}}">
       <i class="fa-solid fa-image"></i>
       <span>{{nodeCount}}</span>

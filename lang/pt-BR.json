@@ -49,8 +49,12 @@
       "BoardUsage": "Arraste de um alfinete a outro para ligar fios · Solte fichas da barra lateral"
     },
     "Toolbar": {
+      "SelectBoard": "Escolher quadro",
+      "NewBoard": "Criar novo quadro",
       "AddPolaroid": "Polaroid",
       "AddPolaroidTooltip": "Adicionar uma nova polaroid ao quadro",
+      "SuggestPolaroid": "Sugerir",
+      "SuggestPolaroidTooltip": "Sugerir uma polaroid ao Mestre para adicionar neste quadro",
       "ToggleTheme": "Alternar tema (Cortiça noir / KULT)",
       "NodesTooltip": "Cartões no quadro",
       "LinksTooltip": "Fios ligados",
@@ -59,9 +63,53 @@
       "ResetZoom": "Zoom 100%",
       "Fit": "Enquadrar tudo"
     },
+    "CreateBoard": {
+      "Title": "Novo Quadro de Investigação",
+      "Name": "Nome do quadro",
+      "NamePlaceholder": "Ex.: O Caso da Rua das Cinzas",
+      "Owner": "Dono (se pessoal)",
+      "Confirm": "Criar quadro"
+    },
+    "Backstage": {
+      "AutoName": "{board} — Bastidores",
+      "ModeLabel": "Oculto",
+      "ModeTooltip": "Modo Bastidores: novos cartões e fios nascem ocultos (visíveis só ao Mestre)",
+      "PreviewPlayerTooltip": "Ocultar bastidores temporariamente (ver como os jogadores)",
+      "ShowBackstageTooltip": "Voltar a mostrar os bastidores no quadro",
+      "Reveal": "Revelar para os jogadores",
+      "Hide": "Mover para os bastidores (ocultar)",
+      "HiddenBadge": "Nos bastidores (só o Mestre vê)",
+      "HiddenLabel": "Oculto (Bastidores)",
+      "HiddenHint": "Guardado numa página só do Mestre. Os jogadores não recebem este cartão até você revelar.",
+      "HiddenLinkLabel": "Fio oculto (Bastidores)",
+      "HiddenLinkHint": "Só o Mestre vê este fio até ser revelado.",
+      "EndpointsHiddenHint": "Um dos cartões ligados ainda está oculto; revele os cartões antes de revelar este fio.",
+      "RevealAllTooltip": "Revelar todos os cartões e fios ocultos",
+      "RevealAllTitle": "Revelar todos os bastidores",
+      "RevealAllPrompt": "Mover {nodes} cartão(ões) e {links} fio(s) ocultos para o quadro visível a todos?"
+    },
+    "Query": {
+      "SuggestTitle": "Sugestão de Polaroid",
+      "SuggestPrompt": "{user} sugeriu adicionar a polaroid {caption} no quadro {board}. Aceitar?",
+      "Approve": "Adicionar",
+      "Reject": "Recusar",
+      "AutoAcceptedGM": "Polaroid sugerida por {user} adicionada ao quadro {board}."
+    },
+    "Settings": {
+      "AllowPersonalBoards": {
+        "Name": "Permitir quadros pessoais de jogadores",
+        "Hint": "Jogadores podem criar seu próprio quadro pessoal (com auxílio do Mestre ativo se não tiverem permissão de criar diários)."
+      },
+      "AutoAcceptSuggestions": {
+        "Name": "Aceitar sugestões automaticamente",
+        "Hint": "Quando ativado, polaroids sugeridas por jogadores Observadores entram direto no quadro sem caixa de confirmação para o Mestre."
+      }
+    },
     "NodeEditor": {
       "CreateTitle": "Nova Polaroid",
       "EditTitle": "Editar Polaroid",
+      "SuggestTitle": "Sugerir Polaroid",
+      "SendSuggestion": "Enviar sugestão",
       "Image": "Imagem",
       "Caption": "Legenda",
       "CaptionPlaceholder": "Quem, onde ou o que foi encontrado...",
@@ -104,6 +152,13 @@
     "Notify": {
       "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
       "ReadOnlyBoard": "Você só tem permissão de leitura neste quadro.",
+      "GMOnly": "Apenas o Mestre pode realizar esta ação.",
+      "RevealEndpointsFirst": "Revele os dois cartões ligados antes de revelar este fio.",
+      "NoActiveGM": "Nenhum Mestre conectado para receber o pedido.",
+      "SuggestionApproved": "Sua polaroid foi adicionada ao quadro!",
+      "SuggestionRejected": "O Mestre recusou a sugestão de polaroid.",
+      "PersonalBoardsDisabled": "A criação de quadros pessoais está desativada neste mundo.",
+      "QueryFailed": "Não foi possível completar o pedido ao Mestre: {error}",
       "DocumentNotFound": "O documento ligado a este cartão não existe mais.",
       "NoPermission": "Você não tem permissão para abrir o documento ligado a este cartão."
     }

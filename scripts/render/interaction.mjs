@@ -68,6 +68,8 @@ export class BoardInteraction {
         const action = cardBtn.dataset.cardAction;
         if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
         else if (action === "delete" && this.renderer.editable) this.#emit("nodedelete", { id });
+        else if (action === "reveal" && this.renderer.canHide) this.#emit("nodereveal", { id });
+        else if (action === "hide" && this.renderer.canHide) this.#emit("nodehide", { id });
         else if (action === "open" && card.dataset.uuid) this.#emit("nodeopen", { id, uuid: card.dataset.uuid });
         return;
       }
@@ -226,7 +228,7 @@ export class BoardInteraction {
 
     /* ---------- Drag & Drop (barra lateral do Foundry / imagens) ---------- */
     stage.addEventListener("dragover", event => {
-      if (!this.renderer.editable) return;
+      if (!this.renderer.allowDrop) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
       stage.classList.add("adv-drop-active");
@@ -239,7 +241,7 @@ export class BoardInteraction {
 
     stage.addEventListener("drop", event => {
       stage.classList.remove("adv-drop-active");
-      if (!this.renderer.editable) return;
+      if (!this.renderer.allowDrop) return;
       event.preventDefault();
       this.#emit("dropdocument", { event, world: this.#clientToWorld(event.clientX, event.clientY) });
     }, { signal });

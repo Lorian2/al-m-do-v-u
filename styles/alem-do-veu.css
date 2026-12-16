@@ -35,6 +35,48 @@
     gap: 6px;
   }
 
+  .alem-do-veu .adv-board-select {
+    max-width: 220px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    color: #efe7dc;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .alem-do-veu .adv-board-select option {
+    background: #1a1614;
+    color: #efe7dc;
+  }
+
+  .alem-do-veu .adv-btn-backstage.active {
+    border-color: #c58af9;
+    background: rgba(122, 46, 178, 0.55);
+    color: #f7ecff;
+    font-weight: 600;
+  }
+
+  .alem-do-veu .adv-btn-player-view {
+    border-color: #d49b2a;
+    background: rgba(180, 128, 24, 0.32);
+    color: #ffdfa0;
+  }
+
+  .alem-do-veu .adv-btn-reveal {
+    border-color: rgba(197, 138, 249, 0.55);
+    color: #e4c6ff;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alem-do-veu .adv-btn-reveal:hover:not(:disabled) {
+    background: rgba(122, 46, 178, 0.48);
+    border-color: #d9a7ff;
+    color: #fff;
+  }
+
   .alem-do-veu .adv-sep {
     width: 1px;
     height: 18px;
@@ -222,6 +264,41 @@
     box-shadow: 0 0 24px rgba(217, 54, 62, 0.72);
   }
 
+  /* Cartões dos bastidores (visíveis só ao Mestre) */
+  .adv-node.adv-polaroid.adv-hidden {
+    opacity: 0.74;
+    outline: 2px dashed rgba(197, 138, 249, 0.85);
+    outline-offset: 2px;
+    filter: saturate(0.75);
+  }
+
+  .adv-node.adv-polaroid.adv-hidden.adv-selected {
+    opacity: 0.92;
+    outline: 2px solid #e6b85c;
+  }
+
+  .adv-hidden-tag {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+    background: rgba(88, 28, 135, 0.9);
+    border: 1px solid rgba(216, 180, 254, 0.55);
+    color: #f5e6ff;
+    font-size: 11px;
+    z-index: 26;
+    pointer-events: none;
+  }
+
+  .adv-node.adv-hidden .adv-hidden-tag {
+    display: inline-flex;
+  }
+
   .adv-node.adv-polaroid .adv-photo {
     width: 160px;
     height: 160px;
@@ -333,6 +410,18 @@
     display: none;
   }
 
+  .adv-stage:not(.adv-can-hide) .adv-card-btn-reveal,
+  .adv-stage:not(.adv-can-hide) .adv-card-btn-hide,
+  .adv-node:not(.adv-hidden) .adv-card-btn-reveal,
+  .adv-node.adv-hidden .adv-card-btn-hide {
+    display: none;
+  }
+
+  .adv-card-btn-reveal {
+    background: rgba(88, 28, 135, 0.92);
+    border-color: rgba(216, 180, 254, 0.55);
+  }
+
   /* ---------------------------------------- */
   /*  Fios (SVG) e rótulos                    */
   /* ---------------------------------------- */
@@ -369,6 +458,16 @@
   svg.adv-strings .adv-string-group.adv-selected path.adv-string {
     stroke-width: 4.2;
     filter: drop-shadow(0 0 6px rgba(240, 200, 110, 0.85));
+  }
+
+  svg.adv-strings .adv-string-group.adv-hidden path.adv-string {
+    opacity: 0.52;
+    filter: drop-shadow(0 0 4px rgba(197, 138, 249, 0.75));
+  }
+
+  .adv-link-label.adv-hidden {
+    opacity: 0.78;
+    border-style: dashed;
   }
 
   svg.adv-strings path.adv-string-preview {

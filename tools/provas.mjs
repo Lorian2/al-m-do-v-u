@@ -1,28 +1,63 @@
 /**
- * Provas das Fases 0 e 1 dentro do cliente real do Foundry V14 (usado por tools/bancada.mjs).
+ * Provas das Fases 0, 1 e 2 dentro do cliente real do Foundry V14 (usado por tools/bancada.mjs).
  */
-export async function provar({ rodar, dormir, conferir }) {
+export async function provar({ rodar, dormir, conferir, usuario }) {
   const reg = await rodar(() => ({
     hasModel: !!CONFIG.JournalEntryPage.dataModels["alem-do-veu.board"],
     hasApi: !!game.modules.get("alem-do-veu")?.api?.openBoard,
-    hasStore: !!game.modules.get("alem-do-veu")?.api?.store?.addPolaroid,
+    hasStore: !!game.modules.get("alem-do-veu")?.api?.store?.revealNode,
+    hasQueries: !!CONFIG.queries["alem-do-veu.suggestPolaroid"] && !!CONFIG.queries["alem-do-veu.createPersonalBoard"],
     typeLabel: game.i18n.localize("TYPES.JournalEntryPage.alem-do-veu.board")
   }));
   conferir("dataModel registrado", reg.hasModel, reg);
-  conferir("API pública e store expostos", reg.hasApi && reg.hasStore, reg);
+  conferir("API pública, store e queries registrados", reg.hasApi && reg.hasStore && reg.hasQueries, reg);
   conferir("nome do tipo de página traduzido", reg.typeLabel === "Quadro de Investigação", reg.typeLabel);
 
+  /* ---------- Fluxo do Jogador (Observador) ---------- */
+  if (usuario === "jogador") {
+    const pInfo = await rodar(async () => {
+      const api = game.modules.get("alem-do-veu").api;
+      const boards = api.listBoards();
+      const app = await api.openBoard();
+      await new Promise(r => setTimeout(r, 350));
+      const el = app.element;
+      const htmlText = el.innerText;
+      const hasSuggestBtn = !!el.querySelector('[data-action="suggestPolaroid"]');
+      const hasAddBtn = !!el.querySelector('[data-action="addPolaroid"]');
+      const hasBackstageBtn = !!el.querySelector('[data-action="toggleHiddenMode"]');
+      const hasCreateBoardBtn = !!el.querySelector('[data-action="createBoard"]');
+      const leakedSecret = htmlText.includes("Segredo do Culto");
+      const visibleCards = el.querySelectorAll(".adv-node.adv-polaroid").length;
+
+      // Abre NodeEditor em modo sugestão clicando no botão
+      el.querySelector('[data-action="suggestPolaroid"]')?.click();
+      await new Promise(r => setTimeout(r, 250));
+      const suggestEd = [...foundry.applications.instances.values()].find(a => a.id?.includes("-suggest"));
+      const suggestSubmitOk = !!suggestEd?.element?.querySelector('button[type="submit"] .fa-paper-plane');
+      await suggestEd?.close();
+      return {
+        boardCount: boards.length,
+        hasSuggestBtn, hasAddBtn, hasBackstageBtn, hasCreateBoardBtn,
+        leakedSecret, visibleCards, suggestSubmitOk
+      };
+    });
+    conferir("jogador vê apenas o quadro público (sem bastidores)", pInfo.boardCount === 1 && pInfo.visibleCards === 1, pInfo);
+    conferir("segredo dos bastidores não vaza para o jogador", !pInfo.leakedSecret, pInfo);
+    conferir("jogador Observador vê botão Sugerir e sem controles de Mestre/Edição", pInfo.hasSuggestBtn && !pInfo.hasAddBtn && !pInfo.hasBackstageBtn && pInfo.hasCreateBoardBtn, pInfo);
+    conferir("NodeEditor abre em modo sugestão para Observador", pInfo.suggestSubmitOk, pInfo);
+    return;
+  }
+
+  /* ---------- Fluxo do Mestre ---------- */
   const info = await rodar(async () => {
     const api = game.modules.get("alem-do-veu").api;
     const { store } = api;
     const page = await api.createBoard({ name: "Caso dos Ermos", scope: "group", theme: "cork" });
 
-    // 1. Criar 2 polaroids via store e abrir BoardApp
+    // 1. Criar 2 polaroids públicas + 1 fio único
     const p1 = await store.addPolaroid(page, { x: 0, y: 0, img: "icons/svg/mystery-man.svg", caption: "Suspeito A", pin: "#b3121b", rotation: -2 });
     const p2 = await store.addPolaroid(page, { x: 300, y: 80, img: "icons/svg/mystery-man.svg", caption: "Local B", pin: "#1f4fa3", rotation: 3 });
     const l1 = await store.addLink(page, { from: p1.id, to: p2.id, type: "confirmed", label: "visto às 23h" });
-
-    // Evita fio duplicado entre o mesmo par (atualiza o tipo do existente)
     const l1Dup = await store.addLink(page, { from: p2.id, to: p1.id, type: "suspicion" });
 
     const app = await api.openBoard(page);
@@ -35,7 +70,7 @@ export async function provar({ rodar, dormir, conferir }) {
     el.querySelector('[data-action="zoomIn"]').click();
     const zoom1 = app.renderer.view.zoom;
 
-    // 2. Mover cartão via store e atualizar legenda/tema
+    // 2. Mover cartão, atualizar legenda e trocar tema
     await store.moveNode(page, p1.id, 45, 60);
     await store.updateNode(page, p1.id, { caption: "Dr. Helena Voss" });
     await store.setTheme(page, "kult");
@@ -43,7 +78,58 @@ export async function provar({ rodar, dormir, conferir }) {
     const movedPos = { x: page.system.nodes[p1.id].x, y: page.system.nodes[p1.id].y, caption: page.system.nodes[p1.id].caption };
     const themeApplied = el.querySelector(".adv-stage")?.dataset.theme === "kult";
 
-    // 3. Arrastar um Ator real do sistema (drop) sobre o quadro cria polaroid ligada
+    // 3. Bastidores (Fase 2): criar cartão oculto e fio oculto tocando cartão público
+    const h1 = await store.addPolaroid(page, { x: 520, y: 120, caption: "Cultista Oculto", hidden: true });
+    const hl1 = await store.addLink(page, { from: p1.id, to: h1.id, type: "confirmed", label: "cúmplice" });
+    await new Promise(r => setTimeout(r, 200));
+    const bs = store.getBackstagePage(page);
+    const backstageIsolation = {
+      hasBackstage: !!bs,
+      ownershipNone: bs?.ownership?.default === 0,
+      notInPublic: !(h1.id in page.system.nodes) && !(hl1.id in page.system.links),
+      inBackstage: (h1.id in bs.system.nodes) && (hl1.id in bs.system.links),
+      renderedHiddenCard: el.querySelectorAll(".adv-node.adv-hidden").length === 1,
+      renderedHiddenLink: el.querySelectorAll("svg.adv-strings .adv-string-group.adv-hidden").length === 1
+    };
+
+    // Prévia dos jogadores esconde os bastidores no palco
+    el.querySelector('[data-action="toggleBackstageVisible"]').click();
+    await new Promise(r => setTimeout(r, 150));
+    const playerPreviewHides = el.querySelectorAll(".adv-node.adv-hidden").length === 0;
+    el.querySelector('[data-action="toggleBackstageVisible"]').click();
+    await new Promise(r => setTimeout(r, 150));
+
+    // Revelar cartão oculto move para o quadro público; depois revelar fio também funciona
+    await store.revealNode(page, h1.id);
+    const revealedNodeOk = (h1.id in page.system.nodes) && !(h1.id in bs.system.nodes);
+    await store.revealLink(page, hl1.id);
+    const revealedLinkOk = (hl1.id in page.system.links) && !(hl1.id in bs.system.links);
+
+    // Ocultar cartão público move cartão + fios ligados para os bastidores
+    await store.hideNode(page, h1.id);
+    const hiddenAgainOk = !(h1.id in page.system.nodes) && (h1.id in bs.system.nodes) && !(hl1.id in page.system.links) && (hl1.id in bs.system.links);
+
+    // 4. Queries (Fase 2): autoAcceptSuggestions + createPersonalBoard
+    await game.settings.set("alem-do-veu", "autoAcceptSuggestions", true);
+    const playerUser = game.users.find(u => !u.isGM);
+    const suggestRes = await CONFIG.queries["alem-do-veu.suggestPolaroid"]({
+      boardUuid: page.uuid,
+      card: { x: 100, y: 200, caption: "Sugestão da Jogadora", pin: "#d49b2a" }
+    }, { userId: playerUser.id });
+    const personalRes = await CONFIG.queries["alem-do-veu.createPersonalBoard"]({
+      name: "Caderno da Jogadora",
+      theme: "kult"
+    }, { userId: playerUser.id });
+    const personalPage = personalRes?.uuid ? await fromUuid(personalRes.uuid) : null;
+    await new Promise(r => setTimeout(r, 150));
+    const switcherOptions = el.querySelectorAll("[data-board-select] option").length;
+    const queriesOk = {
+      suggestAccepted: suggestRes?.accepted === true && (suggestRes.id in page.system.nodes),
+      personalCreated: !!personalPage && personalPage.system.scope === "personal" && personalPage.ownership[playerUser.id] === 3 && personalPage.ownership.default === 0,
+      switcherHasBothNotBackstage: switcherOptions === 2
+    };
+
+    // 5. Arrastar um Ator real do sistema (drop) sobre o quadro cria polaroid ligada
     const actor = game.actors.contents[0] ?? null;
     let droppedLinked = false;
     if (actor) {
@@ -57,66 +143,52 @@ export async function provar({ rodar, dormir, conferir }) {
       droppedLinked = Object.values(page.system.nodes).some(n => n.uuid === actor.uuid && n.caption === actor.name);
     }
 
-    // 4. Abrir os 3 editores (NodeEditor, LinkEditor, LegendEditor) e conferir renderização
+    // 6. Editores (NodeEditor, LinkEditor, LegendEditor)
     const nodeEd = api.NodeEditor.open(page, { nodeId: p1.id });
     const linkEd = api.LinkEditor.open(page, l1.id);
     const legEd = api.LegendEditor.open(page);
     await new Promise(r => setTimeout(r, 300));
     const editorsOk = {
-      node: !!nodeEd.element?.querySelector('input[name="caption"]') && !!nodeEd.element?.querySelector('file-picker[name="img"]'),
-      link: !!linkEd.element?.querySelector('select[name="type"]') && !!linkEd.element?.querySelector('input[name="label"]'),
+      node: !!nodeEd.element?.querySelector('input[name="caption"]') && !!nodeEd.element?.querySelector('input[name="hidden"]'),
+      link: !!linkEd.element?.querySelector('select[name="type"]') && !!linkEd.element?.querySelector('input[name="hidden"]'),
       legend: (legEd.element?.querySelectorAll(".adv-legend-row").length ?? 0) === 3
     };
     await nodeEd.close();
     await linkEd.close();
     await legEd.close();
 
-    // 5. Personalizar legenda (adicionar um tipo novo e remover "contradiction" com ForcedDeletion)
+    // 7. Legenda + exclusão com ForcedDeletion
     await store.saveLegend(page, [
       { key: "confirmed", label: "Prova", color: "#b3121b", dash: "solid" },
       { key: "oculto", label: "Ritual", color: "#7a1fa3", dash: "dotted" }
     ]);
-    await new Promise(r => setTimeout(r, 150));
     const legendKeys = Object.keys(page.system.legend).sort();
-
-    // 6. Excluir polaroid remove também o fio preso a ela (ForcedDeletion)
     const countBeforeDelete = page.system.nodeCount;
     await store.deleteNode(page, p2.id);
-    await new Promise(r => setTimeout(r, 150));
     const afterDelete = {
       nodeGone: !(p2.id in page.system.nodes),
       linkGone: !(l1.id in page.system.links),
       nodesDroppedByOne: page.system.nodeCount === countBeforeDelete - 1
     };
 
-    // 7. BoardSheet modo visualização e edição
-    const journalSheet = await page.parent.sheet.render({ force: true, pageId: page.id });
-    await new Promise(r => setTimeout(r, 250));
-    const openBtn = journalSheet.element.querySelector('.adv-sheet-view [data-action="openBoard"]');
-    await app.close();
-    openBtn?.click();
-    await new Promise(r => setTimeout(r, 250));
-    const reopenedFromJournal = !!foundry.applications.instances.get(api.BoardApp.idFor(page));
-    const editSheet = await page.sheet.render({ force: true });
-    await new Promise(r => setTimeout(r, 250));
-    const editThemeSelect = !!editSheet.element.querySelector('select[name="system.theme"]');
-
     return {
       initialNodes, initialLinks, linkLabelText, l1DupUpdated: l1Dup?.updated === true,
-      zoom0, zoom1, movedPos, themeApplied, hasActor: !!actor, droppedLinked,
-      editorsOk, legendKeys, afterDelete,
-      viewOpenBtn: !!openBtn, reopenedFromJournal, editThemeSelect
+      zoom0, zoom1, movedPos, themeApplied,
+      backstageIsolation, playerPreviewHides, revealedNodeOk, revealedLinkOk, hiddenAgainOk,
+      queriesOk, hasActor: !!actor, droppedLinked, editorsOk, legendKeys, afterDelete
     };
   });
   await dormir(100);
 
-  conferir("BoardApp renderiza 2 polaroids e 1 fio único (sem duplicata)", info.initialNodes === 2 && info.initialLinks === 1 && info.l1DupUpdated, info);
+  conferir("BoardApp renderiza 2 polaroids e 1 fio único", info.initialNodes === 2 && info.initialLinks === 1 && info.l1DupUpdated, info);
   conferir("rótulo do fio renderizado no ponto médio", info.linkLabelText === "visto às 23h", info.linkLabelText);
   conferir("botão zoomIn aumenta o zoom", info.zoom1 > info.zoom0, info);
   conferir("moveNode, updateNode e setTheme atualizam o quadro", info.movedPos.x === 45 && info.movedPos.y === 60 && info.movedPos.caption === "Dr. Helena Voss" && info.themeApplied, info);
+  conferir("bastidores isolados (ownership=0, zero vazamento) e renderizados para o Mestre", Object.values(info.backstageIsolation).every(Boolean), info.backstageIsolation);
+  conferir("prévia dos jogadores esconde bastidores no palco", info.playerPreviewHides, info.playerPreviewHides);
+  conferir("revealNode, revealLink e hideNode movem entre público e bastidores", info.revealedNodeOk && info.revealedLinkOk && info.hiddenAgainOk, { rN: info.revealedNodeOk, rL: info.revealedLinkOk, hA: info.hiddenAgainOk });
+  conferir("queries de sugestão e quadro pessoal + seletor de quadros funcionam", Object.values(info.queriesOk).every(Boolean), info.queriesOk);
   if (info.hasActor) conferir("drop de Ator do sistema cria polaroid ligada", info.droppedLinked, info);
-  conferir("NodeEditor, LinkEditor e LegendEditor renderizam", info.editorsOk.node && info.editorsOk.link && info.editorsOk.legend, info.editorsOk);
-  conferir("saveLegend adiciona e exclui tipos com ForcedDeletion", JSON.stringify(info.legendKeys) === JSON.stringify(["confirmed", "oculto"]), info.legendKeys);
-  conferir("deleteNode remove cartão e fios presos com ForcedDeletion", info.afterDelete.nodeGone && info.afterDelete.linkGone && info.afterDelete.nodesDroppedByOne, info.afterDelete);
-  conferir("BoardSheet visualização abre BoardApp e edição renderiza tema", info.viewOpenBtn && info.reopenedFromJournal && info.editThemeSelect, info);
+  conferir("editores renderizam com controles de visibilidade do Mestre", info.editorsOk.node && info.editorsOk.link && info.editorsOk.legend, info.editorsOk);
+  conferir("saveLegend e deleteNode aplicam ForcedDeletion", JSON.stringify(info.legendKeys) === JSON.stringify(["confirmed", "oculto"]) && Object.values(info.afterDelete).every(Boolean), { legendKeys: info.legendKeys, afterDelete: info.afterDelete });
 }

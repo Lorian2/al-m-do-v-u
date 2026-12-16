@@ -33,6 +33,16 @@
     </div>
   </div>
 
+  {{#if canToggleHidden}}
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.Backstage.HiddenLabel"}}</label>
+    <div class="form-fields">
+      <input type="checkbox" name="hidden" {{#if hidden}}checked{{/if}}>
+    </div>
+    <p class="hint">{{localize "ALEM_DO_VEU.Backstage.HiddenHint"}}</p>
+  </div>
+  {{/if}}
+
   <input type="hidden" name="uuid" value="{{uuid}}">
   {{#if uuid}}
   <div class="adv-linked-box">
@@ -59,8 +69,8 @@
       </button>
     {{/if}}
     <button type="submit" class="adv-open-btn">
-      <i class="fa-solid fa-check"></i>
-      {{localize "ALEM_DO_VEU.Common.Save"}}
+      <i class="fa-solid {{#if isSuggest}}fa-paper-plane{{else}}fa-check{{/if}}"></i>
+      {{#if isSuggest}}{{localize "ALEM_DO_VEU.NodeEditor.SendSuggestion"}}{{else}}{{localize "ALEM_DO_VEU.Common.Save"}}{{/if}}
     </button>
   </footer>
 </div>

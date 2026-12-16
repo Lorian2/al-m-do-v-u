@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { BOARD_TYPE, DEFAULT_LEGEND, MODULE_ID, POLAROID } from "../scripts/constants.mjs";
 import {
   centeredPolaroidPos, clampRotation, extractDocumentCard, findConnectedLinkIds,
-  findExistingLink, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
+  findExistingLink, mergeBoardView, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
 } from "../scripts/data/board-ops.mjs";
 import {
   ZOOM_MAX, ZOOM_MIN, clampZoom, fitView, isView, nodesBounds, screenToWorld, wheelFactor, worldToScreen, zoomAt
@@ -207,4 +207,30 @@ test("board-ops: sortedLegendEntries e slugifyKey", () => {
   assert.equal(slugifyKey("Pista Falsa!", ["pista-falsa"]), "pista-falsa-2");
   assert.equal(slugifyKey("Áéíõü", []), "aeiou");
   assert.equal(slugifyKey("   ", []), "fio");
+});
+
+test("board-ops: mergeBoardView mescla bastidores com hidden=true e respeita showBackstage", () => {
+  const pub = {
+    theme: "kult",
+    legend: { confirmed: { color: "#b3121b", dash: "solid", label: "" } },
+    nodes: { p1: { x: 0, y: 0, caption: "Público" } },
+    links: {}
+  };
+  const bs = {
+    nodes: { h1: { x: 100, y: 100, caption: "Oculto" } },
+    links: { hl1: { from: "p1", to: "h1", type: "confirmed", label: "segredo" } }
+  };
+
+  const full = mergeBoardView(pub, bs, { showBackstage: true });
+  assert.equal(full.nodes.p1.hidden, false);
+  assert.equal(full.nodes.h1.hidden, true);
+  assert.equal(full.links.hl1.hidden, true);
+  assert.equal(full.hiddenNodeCount, 1);
+  assert.equal(full.hiddenLinkCount, 1);
+
+  const playerPreview = mergeBoardView(pub, bs, { showBackstage: false });
+  assert.equal("p1" in playerPreview.nodes, true);
+  assert.equal("h1" in playerPreview.nodes, false);
+  assert.equal("hl1" in playerPreview.links, false);
+  assert.equal(playerPreview.hiddenNodeCount, 1);
 });

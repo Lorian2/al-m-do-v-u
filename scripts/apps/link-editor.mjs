@@ -1,9 +1,9 @@
 /**
- * Janela para editar ou excluir um fio (tipo da legenda e rótulo opcional).
+ * Janela para editar, ocultar/revelar ou excluir um fio (tipo da legenda e rótulo opcional).
  */
 import { MODULE_ID } from "../constants.mjs";
 import { sortedLegendEntries } from "../data/board-ops.mjs";
-import { deleteLink, updateLink } from "../data/board-store.mjs";
+import { deleteLink, resolveLinkTarget, resolveNodeTarget, updateLink } from "../data/board-store.mjs";
 import { legendLabel } from "../util.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -31,7 +31,7 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   static open(page, linkId) {
-    if (!page.system.links[linkId]) return null;
+    if (!resolveLinkTarget(page, linkId)) return null;
     const id = `${MODULE_ID}-link-editor-${page.id}-${linkId}`;
     const existing = foundry.applications.instances.get(id);
     if (existing) {
@@ -57,9 +57,11 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const link = this.page.system.links[this.linkId];
-    const fromNode = this.page.system.nodes[link?.from];
-    const toNode = this.page.system.nodes[link?.to];
+    const found = resolveLinkTarget(this.page, this.linkId);
+    const link = found?.link;
+    const fromFound = link ? resolveNodeTarget(this.page, link.from) : null;
+    const toFound = link ? resolveNodeTarget(this.page, link.to) : null;
+    const endpointsHidden = Boolean(fromFound?.hidden || toFound?.hidden);
     const types = sortedLegendEntries(this.page.system.legend).map(([key, entry]) => ({
       key,
       label: legendLabel(key, entry),
@@ -68,9 +70,12 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     }));
     const untitled = game.i18n.localize("ALEM_DO_VEU.NodeEditor.Untitled");
     return Object.assign(context, {
-      fromName: fromNode?.caption || untitled,
-      toName: toNode?.caption || untitled,
+      fromName: fromFound?.node?.caption || untitled,
+      toName: toFound?.node?.caption || untitled,
       label: link?.label ?? "",
+      canToggleHidden: game.user.isGM && this.page.system.scope !== "backstage",
+      hidden: Boolean(found?.hidden),
+      endpointsHidden,
       types
     });
   }
@@ -82,9 +87,13 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onSubmit(event, form, formData) {
     const data = formData.object;
-    await updateLink(this.page, this.linkId, {
+    const patch = {
       type: data.type,
       label: data.label ?? ""
-    });
+    };
+    if (game.user.isGM && this.page.system.scope !== "backstage" && "hidden" in data) {
+      patch.hidden = Boolean(data.hidden);
+    }
+    await updateLink(this.page, this.linkId, patch);
   }
 }

@@ -22,16 +22,23 @@ export class BoardRenderer extends EventTarget {
    * @param {object} [options]
    * @param {boolean} [options.panZoom=true]   liga pan e zoom com o mouse
    * @param {boolean} [options.editable=false] mostra controles de edição nos cartões e permite editar
-   * @param {{ edit?: string, open?: string, remove?: string, pinHint?: string }} [options.labels]
+   * @param {boolean} [options.canHide=false]  mostra controle de ocultar/revelar (só Mestre)
+   * @param {boolean} [options.allowDrop=false] aceita soltar documentos (edição ou sugestão)
+   * @param {{ edit?: string, open?: string, remove?: string, reveal?: string, hide?: string, hiddenBadge?: string, pinHint?: string }} [options.labels]
    */
-  constructor(stage, { panZoom = true, editable = false, labels = {} } = {}) {
+  constructor(stage, { panZoom = true, editable = false, canHide = false, allowDrop = false, labels = {} } = {}) {
     super();
     this.stage = stage;
     this.editable = editable;
+    this.canHide = canHide;
+    this.allowDrop = allowDrop || editable;
     this.labels = {
       edit: labels.edit ?? "Editar",
       open: labels.open ?? "Abrir documento",
       remove: labels.remove ?? "Excluir",
+      reveal: labels.reveal ?? "Revelar",
+      hide: labels.hide ?? "Ocultar",
+      hiddenBadge: labels.hiddenBadge ?? "Oculto",
       pinHint: labels.pinHint ?? "Arraste até outro cartão para ligar um fio"
     };
     this.view = { x: 0, y: 0, zoom: 1 };
@@ -52,15 +59,19 @@ export class BoardRenderer extends EventTarget {
     return this.stage.ownerDocument;
   }
 
-  setEditable(editable) {
+  setEditable(editable, { canHide = this.canHide, allowDrop = this.allowDrop } = {}) {
     this.editable = !!editable;
+    this.canHide = !!canHide;
+    this.allowDrop = !!(allowDrop || editable);
     this.stage.classList.toggle("adv-editable", this.editable);
+    this.stage.classList.toggle("adv-can-hide", this.canHide);
   }
 
   #build() {
     const d = this.doc;
     this.stage.classList.add("adv-stage");
     this.stage.classList.toggle("adv-editable", this.editable);
+    this.stage.classList.toggle("adv-can-hide", this.canHide);
     this.world = d.createElement("div");
     this.world.className = "adv-world";
     this.nodesLayer = d.createElement("div");
@@ -274,10 +285,17 @@ export class BoardRenderer extends EventTarget {
     const actions = d.createElement("div");
     actions.className = "adv-card-actions";
     actions.append(
+      this.#makeCardBtn("reveal", "fa-solid fa-eye", this.labels.reveal),
+      this.#makeCardBtn("hide", "fa-solid fa-eye-slash", this.labels.hide),
       this.#makeCardBtn("open", "fa-solid fa-up-right-from-square", this.labels.open),
       this.#makeCardBtn("edit", "fa-solid fa-pen", this.labels.edit),
       this.#makeCardBtn("delete", "fa-solid fa-trash", this.labels.remove)
     );
+
+    const hiddenTag = d.createElement("span");
+    hiddenTag.className = "adv-hidden-tag";
+    hiddenTag.innerHTML = `<i class="fa-solid fa-eye-slash"></i>`;
+    hiddenTag.title = this.labels.hiddenBadge;
 
     const photo = d.createElement("div");
     photo.className = "adv-photo";
@@ -292,7 +310,7 @@ export class BoardRenderer extends EventTarget {
     photo.append(img);
 
     const caption = d.createElement("figcaption");
-    el.append(pin, actions, photo, caption);
+    el.append(pin, hiddenTag, actions, photo, caption);
     return el;
   }
 
@@ -316,6 +334,7 @@ export class BoardRenderer extends EventTarget {
     el.style.setProperty("--adv-rot", `${node.rotation}deg`);
     el.style.setProperty("--adv-pin", String(node.pin || "#b3121b"));
     el.classList.toggle("adv-linked-doc", !!node.uuid);
+    el.classList.toggle("adv-hidden", !!node.hidden);
     const img = el.querySelector("img");
     const src = node.img || PLACEHOLDER;
     if (img.getAttribute("src") !== src) {
@@ -378,6 +397,7 @@ export class BoardRenderer extends EventTarget {
     const dAttr = stringPath(a, b);
     const style = data.legend[link.type] ?? Object.values(data.legend)[0] ?? { color: "#b3121b", dash: "solid" };
 
+    entry.group.classList.toggle("adv-hidden", !!link.hidden);
     entry.hit.setAttribute("d", dAttr);
     entry.line.setAttribute("d", dAttr);
     entry.line.style.setProperty("--adv-string", String(style.color || "#b3121b"));
@@ -399,6 +419,7 @@ export class BoardRenderer extends EventTarget {
       entry.labelEl.style.left = `${mid.x}px`;
       entry.labelEl.style.top = `${mid.y}px`;
       entry.labelEl.style.setProperty("--adv-string", String(style.color || "#b3121b"));
+      entry.labelEl.classList.toggle("adv-hidden", !!link.hidden);
       entry.labelEl.classList.toggle("adv-selected", this.selection.kind === "link" && this.selection.id === id);
     } else if (entry.labelEl) {
       entry.labelEl.remove();

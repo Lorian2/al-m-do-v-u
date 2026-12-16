@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-16
+
+### Fase 2 — Mesa (Grupo, Pessoais, Bastidores e Sugestões)
+- **Seletor e criação de quadros** direto na barra da janela: alterna entre quadros de Grupo e Pessoais; Mestre cria quadros de grupo ou pessoais de qualquer jogador; jogadores criam o próprio quadro pessoal (via `User#query` quando não têm permissão de criar diários).
+- **Bastidores (zero vazamento):** cartões e fios ocultos são gravados numa página `backstage` só do Mestre (`ownership.default = NONE`), ligada em `system.backstage`.
+- **Controles do Mestre:** Modo Bastidores (novas polaroids, drops e fios nascem ocultos), Prévia dos Jogadores (esconde os bastidores temporariamente no palco), botões individuais de ocultar/revelar em cartões e editores, e "Revelar tudo".
+- **Sugestões via `User#query`:** jogadores Observadores podem sugerir polaroids (pelo botão na barra ou soltando um documento da barra lateral); o Mestre confirma via diálogo ou ativa a aprovação automática nas configurações do mundo.
+
 ## [0.2.0] - 2026-12-16
 
 ### Fase 1 — Polaroids e Fios (MVP)

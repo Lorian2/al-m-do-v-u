@@ -103,3 +103,43 @@ export function slugifyKey(label, existingKeys = []) {
   while (used.has(`${base}-${i}`)) i++;
   return `${base}-${i}`;
 }
+
+/**
+ * Mescla um quadro público com sua página de bastidores (só para o Mestre).
+ * Cartões e fios vindos dos bastidores recebem `hidden: true` apenas em memória (para renderização);
+ * no banco eles nunca entram na página pública, evitando vazamento pelo console dos jogadores.
+ */
+export function mergeBoardView(publicData, backstageData = null, { showBackstage = true } = {}) {
+  const nodes = {};
+  for (const [id, node] of Object.entries(publicData?.nodes ?? {})) {
+    nodes[id] = { ...node, hidden: false };
+  }
+  const links = {};
+  for (const [id, link] of Object.entries(publicData?.links ?? {})) {
+    links[id] = { ...link, hidden: false };
+  }
+
+  let hiddenNodeCount = 0;
+  let hiddenLinkCount = 0;
+  if (backstageData) {
+    hiddenNodeCount = Object.keys(backstageData.nodes ?? {}).length;
+    hiddenLinkCount = Object.keys(backstageData.links ?? {}).length;
+    if (showBackstage) {
+      for (const [id, node] of Object.entries(backstageData.nodes ?? {})) {
+        if (!(id in nodes)) nodes[id] = { ...node, hidden: true };
+      }
+      for (const [id, link] of Object.entries(backstageData.links ?? {})) {
+        if (!(id in links)) links[id] = { ...link, hidden: true };
+      }
+    }
+  }
+
+  return {
+    theme: publicData?.theme ?? "cork",
+    legend: publicData?.legend ?? {},
+    nodes,
+    links,
+    hiddenNodeCount,
+    hiddenLinkCount
+  };
+}

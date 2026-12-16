@@ -1,19 +1,24 @@
 /**
  * Janela do quadro de investigação.
  * Um quadro = uma página "alem-do-veu.board". Uma janela por página.
+ * Para o Mestre, mescla automaticamente a página de bastidores (cartões e fios ocultos).
  */
-import { MODULE_ID } from "../constants.mjs";
-import { centeredPolaroidPos, extractDocumentCard, sortedLegendEntries } from "../data/board-ops.mjs";
-import { addLink, addPolaroid, deleteLink, deleteNode, moveNode, setTheme } from "../data/board-store.mjs";
+import { BOARD_TYPE, MODULE_ID } from "../constants.mjs";
+import { centeredPolaroidPos, extractDocumentCard, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
+import {
+  addLink, addPolaroid, deleteLink, deleteNode, getBackstagePage,
+  hideNode, moveNode, revealAllBackstage, revealNode, setTheme
+} from "../data/board-store.mjs";
+import { requestCreatePersonalBoard } from "../net/queries.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
 import { isView } from "../render/viewport.mjs";
-import { legendLabel, openLinkedDocument } from "../util.mjs";
+import { createBoard, legendLabel, listBoards, openLinkedDocument } from "../util.mjs";
 import { LegendEditor } from "./legend-editor.mjs";
 import { LinkEditor } from "./link-editor.mjs";
 import { NodeEditor } from "./node-editor.mjs";
 
-const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+const { ApplicationV2, DialogV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
@@ -23,9 +28,14 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: true,
       contentClasses: ["adv-board-content"]
     },
-    position: { width: 1120, height: 740 },
+    position: { width: 1160, height: 740 },
     actions: {
+      createBoard: BoardApp.#onCreateBoard,
       addPolaroid: BoardApp.#onAddPolaroid,
+      suggestPolaroid: BoardApp.#onSuggestPolaroid,
+      toggleHiddenMode: BoardApp.#onToggleHiddenMode,
+      toggleBackstageVisible: BoardApp.#onToggleBackstageVisible,
+      revealAll: BoardApp.#onRevealAll,
       toggleTheme: BoardApp.#onToggleTheme,
       editSelected: BoardApp.#onEditSelected,
       deleteSelected: BoardApp.#onDeleteSelected,
@@ -72,6 +82,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     /** @type {BoardInteraction|null} */
     this.interaction = null;
     this.activeLinkType = sortedLegendEntries(page.system.legend)[0]?.[0] ?? "confirmed";
+    /** Mestre: criar novos cartões/fios diretamente nos bastidores. */
+    this.hiddenMode = false;
+    /** Mestre: exibir cartões/fios dos bastidores sobrepostos ao quadro. */
+    this.showBackstage = true;
     this._hooks = [];
     this._saveTimer = null;
   }
@@ -84,7 +98,16 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return `${MODULE_ID}.view.${game.world.id}.${this.page.uuid}`;
   }
 
-  /** Tipo de fio ativo atualmente (cai para o primeiro da legenda se o antigo foi apagado). */
+  get canUseBackstage() {
+    return game.user.isGM && this.page.system.scope !== "backstage";
+  }
+
+  /** Dados mesclados (quadro público + bastidores, se for Mestre). */
+  mergedData() {
+    const bs = this.canUseBackstage ? getBackstagePage(this.page) : null;
+    return mergeBoardView(this.page.system, bs?.system ?? null, { showBackstage: this.showBackstage });
+  }
+
   get currentLinkType() {
     if (this.activeLinkType && this.activeLinkType in this.page.system.legend) return this.activeLinkType;
     const first = sortedLegendEntries(this.page.system.legend)[0]?.[0] ?? "confirmed";
@@ -95,10 +118,28 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     const system = this.page.system;
+    const merged = this.mergedData();
     const activeType = this.currentLinkType;
     const sel = this.renderer?.selection ?? { kind: null, id: null };
+    const canEdit = this.page.isOwner;
+    const canCreateBoard = game.user.isGM || game.settings.get(MODULE_ID, "allowPersonalBoards");
+    const boards = listBoards().map(p => ({
+      uuid: p.uuid,
+      label: `[${game.i18n.localize(`ALEM_DO_VEU.Scope.${p.system.scope}`)}] ${p.name}`,
+      selected: p.uuid === this.page.uuid
+    }));
+
     return Object.assign(context, {
-      canEdit: this.page.isOwner,
+      canEdit,
+      canSuggest: !canEdit,
+      canCreateBoard,
+      canUseBackstage: this.canUseBackstage,
+      hiddenMode: this.hiddenMode,
+      showBackstage: this.showBackstage,
+      hiddenTotal: merged.hiddenNodeCount + merged.hiddenLinkCount,
+      hiddenNodeCount: merged.hiddenNodeCount,
+      hiddenLinkCount: merged.hiddenLinkCount,
+      boards,
       theme: system.theme,
       isKult: system.theme === "kult",
       nodeCount: system.nodeCount,
@@ -118,13 +159,21 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     this._hooks.push(["updateJournalEntryPage", Hooks.on("updateJournalEntryPage", (page) => {
-      if (page !== this.page) return;
-      this.renderer?.setEditable(page.isOwner);
-      this.renderer?.sync(page.system);
+      const bs = this.canUseBackstage ? getBackstagePage(this.page) : null;
+      if (page !== this.page && page !== bs) return;
+      this.renderer?.setEditable(this.page.isOwner, { canHide: this.canUseBackstage, allowDrop: true });
+      this.renderer?.sync(this.mergedData());
       this.render({ parts: ["toolbar", "legend"], window: { title: this.title } });
     })]);
+    this._hooks.push(["createJournalEntryPage", Hooks.on("createJournalEntryPage", (page) => {
+      if (page.type === BOARD_TYPE) this.render({ parts: ["toolbar"] });
+    })]);
     this._hooks.push(["deleteJournalEntryPage", Hooks.on("deleteJournalEntryPage", (page) => {
-      if (page === this.page) this.close();
+      if (page === this.page) return this.close();
+      if (page.type === BOARD_TYPE) {
+        this.renderer?.sync(this.mergedData());
+        this.render({ parts: ["toolbar"] });
+      }
     })]);
     this._hooks.push(["deleteJournalEntry", Hooks.on("deleteJournalEntry", (entry) => {
       if (entry === this.page.parent) this.close();
@@ -133,16 +182,34 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _onRender(context, options) {
     await super._onRender(context, options);
+
+    // Seletor de quadros na barra (re-anexado a cada renderização da parte toolbar)
+    const switcher = this.element.querySelector("[data-board-select]");
+    if (switcher && !switcher.dataset.bound) {
+      switcher.dataset.bound = "1";
+      switcher.addEventListener("change", async () => {
+        const next = await fromUuid(switcher.value).catch(() => null);
+        if (!next || next === this.page) return;
+        BoardApp.open(next);
+        await this.close();
+      });
+    }
+
     const stage = this.element.querySelector(".adv-stage-host");
     if (!stage || this.renderer?.stage === stage) return;
     this.interaction?.destroy();
     this.renderer?.destroy();
     this.renderer = new BoardRenderer(stage, {
       editable: this.page.isOwner,
+      canHide: this.canUseBackstage,
+      allowDrop: true,
       labels: {
         edit: game.i18n.localize("ALEM_DO_VEU.Common.Edit"),
         open: game.i18n.localize("ALEM_DO_VEU.NodeEditor.OpenDocument"),
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
+        reveal: game.i18n.localize("ALEM_DO_VEU.Backstage.Reveal"),
+        hide: game.i18n.localize("ALEM_DO_VEU.Backstage.Hide"),
+        hiddenBadge: game.i18n.localize("ALEM_DO_VEU.Backstage.HiddenBadge"),
         pinHint: game.i18n.localize("ALEM_DO_VEU.Hints.PinDrag")
       }
     });
@@ -150,7 +217,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       getActiveLinkStyle: () => this.page.system.legend[this.currentLinkType] ?? { color: "#b3121b", dash: "solid" }
     });
     this.#wireRendererEvents();
-    this.renderer.sync(this.page.system);
+    this.renderer.sync(this.mergedData());
     this.#restoreView();
   }
 
@@ -182,11 +249,22 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     r.addEventListener("nodedelete", async e => {
       await deleteNode(this.page, e.detail.id);
     });
+    r.addEventListener("nodereveal", async e => {
+      await revealNode(this.page, e.detail.id);
+    });
+    r.addEventListener("nodehide", async e => {
+      await hideNode(this.page, e.detail.id);
+    });
     r.addEventListener("nodeopen", async e => {
       await openLinkedDocument(e.detail.uuid);
     });
     r.addEventListener("linkcreate", async e => {
-      await addLink(this.page, { from: e.detail.from, to: e.detail.to, type: this.currentLinkType });
+      await addLink(this.page, {
+        from: e.detail.from,
+        to: e.detail.to,
+        type: this.currentLinkType,
+        hidden: this.canUseBackstage && this.hiddenMode
+      });
     });
     r.addEventListener("linkedit", e => {
       LinkEditor.open(this.page, e.detail.id);
@@ -200,7 +278,6 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #onDrop(event, world) {
-    if (!this.page.isOwner) return;
     const dragData = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
     let doc = null;
     if (dragData?.uuid) {
@@ -209,22 +286,29 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const cls = foundry.utils.getDocumentClass(dragData.type);
       doc = await cls?.fromDropData?.(dragData).catch(() => null);
     }
-    if (doc) {
-      const card = extractDocumentCard(doc);
-      if (!card) return;
-      const pos = centeredPolaroidPos(world.x, world.y);
-      const created = await addPolaroid(this.page, { ...pos, ...card });
-      if (created) this.renderer?.select("node", created.id);
+
+    let card = doc ? extractDocumentCard(doc) : null;
+    if (!card) {
+      const uri = event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || "";
+      if (/\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i.test(uri.trim())) {
+        card = { img: uri.trim(), caption: "", uuid: null };
+      }
+    }
+    if (!card) return;
+
+    const pos = centeredPolaroidPos(world.x, world.y);
+    if (!this.page.isOwner) {
+      // Jogador Observador: abre o editor em modo sugestão preenchido com o documento solto
+      NodeEditor.open(this.page, { position: pos, suggest: true, initial: card });
       return;
     }
 
-    // Queda: URL de imagem arrastada direto para o quadro.
-    const uri = event.dataTransfer?.getData("text/uri-list") || event.dataTransfer?.getData("text/plain") || "";
-    if (/\.(png|jpe?g|webp|gif|svg|avif)(\?.*)?$/i.test(uri.trim())) {
-      const pos = centeredPolaroidPos(world.x, world.y);
-      const created = await addPolaroid(this.page, { ...pos, img: uri.trim() });
-      if (created) this.renderer?.select("node", created.id);
-    }
+    const created = await addPolaroid(this.page, {
+      ...pos,
+      ...card,
+      hidden: this.canUseBackstage && this.hiddenMode
+    });
+    if (created) this.renderer?.select("node", created.id);
   }
 
   /* ---------------------------------------- */
@@ -267,10 +351,120 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   /*  Ações da barra e da legenda             */
   /* ---------------------------------------- */
 
+  static async #onCreateBoard() {
+    const esc = foundry.utils.escapeHTML;
+    const isGM = game.user.isGM;
+    const players = isGM ? game.users.filter(u => !u.isGM) : [];
+    const ownerOpts = players.map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("");
+    const scopeField = isGM ? `
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.Board.FIELDS.scope.label")}</label>
+        <div class="form-fields">
+          <select name="scope">
+            <option value="group">${game.i18n.localize("ALEM_DO_VEU.Scope.group")}</option>
+            <option value="personal">${game.i18n.localize("ALEM_DO_VEU.Scope.personal")}</option>
+          </select>
+        </div>
+      </div>
+      ${players.length ? `
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.CreateBoard.Owner")}</label>
+        <div class="form-fields">
+          <select name="ownerId">
+            <option value="${game.user.id}">${esc(game.user.name)}</option>
+            ${ownerOpts}
+          </select>
+        </div>
+      </div>` : ""}` : "";
+
+    const content = `
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.CreateBoard.Name")}</label>
+        <div class="form-fields">
+          <input type="text" name="name" placeholder="${esc(game.i18n.localize("ALEM_DO_VEU.CreateBoard.NamePlaceholder"))}" autofocus>
+        </div>
+      </div>
+      ${scopeField}
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.Board.FIELDS.theme.label")}</label>
+        <div class="form-fields">
+          <select name="theme">
+            <option value="cork">${game.i18n.localize("ALEM_DO_VEU.Theme.cork")}</option>
+            <option value="kult">${game.i18n.localize("ALEM_DO_VEU.Theme.kult")}</option>
+          </select>
+        </div>
+      </div>`;
+
+    const result = await DialogV2.input({
+      window: { title: game.i18n.localize("ALEM_DO_VEU.CreateBoard.Title"), icon: "fa-solid fa-plus" },
+      content,
+      ok: { label: game.i18n.localize("ALEM_DO_VEU.CreateBoard.Confirm") }
+    });
+    if (!result) return;
+
+    let created = null;
+    if (isGM) {
+      created = await createBoard({
+        name: result.name,
+        scope: result.scope || "group",
+        theme: result.theme || "cork",
+        ownerId: result.ownerId || game.user.id
+      });
+    } else {
+      created = await requestCreatePersonalBoard({ name: result.name, theme: result.theme || "cork" });
+    }
+    if (created) {
+      BoardApp.open(created);
+      await this.close();
+    }
+  }
+
   static #onAddPolaroid() {
     if (!this.page.isOwner || !this.renderer) return;
     const center = this.renderer.viewportCenter();
-    NodeEditor.open(this.page, { position: centeredPolaroidPos(center.x, center.y) });
+    NodeEditor.open(this.page, {
+      position: centeredPolaroidPos(center.x, center.y),
+      hidden: this.canUseBackstage && this.hiddenMode
+    });
+  }
+
+  static #onSuggestPolaroid() {
+    if (!this.renderer) return;
+    const center = this.renderer.viewportCenter();
+    NodeEditor.open(this.page, {
+      position: centeredPolaroidPos(center.x, center.y),
+      suggest: true
+    });
+  }
+
+  static #onToggleHiddenMode() {
+    if (!this.canUseBackstage) return;
+    this.hiddenMode = !this.hiddenMode;
+    if (this.hiddenMode && !this.showBackstage) {
+      this.showBackstage = true;
+      this.renderer?.sync(this.mergedData());
+    }
+    this.render({ parts: ["toolbar"] });
+  }
+
+  static #onToggleBackstageVisible() {
+    if (!this.canUseBackstage) return;
+    this.showBackstage = !this.showBackstage;
+    this.renderer?.sync(this.mergedData());
+    this.render({ parts: ["toolbar"] });
+  }
+
+  static async #onRevealAll() {
+    if (!this.canUseBackstage) return;
+    const merged = this.mergedData();
+    const ok = await DialogV2.confirm({
+      window: { title: game.i18n.localize("ALEM_DO_VEU.Backstage.RevealAllTitle"), icon: "fa-solid fa-eye" },
+      content: `<p>${game.i18n.format("ALEM_DO_VEU.Backstage.RevealAllPrompt", {
+        nodes: merged.hiddenNodeCount,
+        links: merged.hiddenLinkCount
+      })}</p>`
+    });
+    if (ok) await revealAllBackstage(this.page);
   }
 
   static async #onToggleTheme() {

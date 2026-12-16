@@ -1,6 +1,6 @@
 /**
  * Ponto de entrada do módulo "Além do Véu" (alem-do-veu).
- * Registra o modelo de dados e a ficha da página no `init`, e o botão/API para abrir o quadro.
+ * Registra modelo de dados, ficha, configurações, queries, botão de cena e API pública.
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
 import { BoardData } from "./data/board-model.mjs";
@@ -10,6 +10,8 @@ import { BoardSheet } from "./apps/board-sheet.mjs";
 import { LegendEditor } from "./apps/legend-editor.mjs";
 import { LinkEditor } from "./apps/link-editor.mjs";
 import { NodeEditor } from "./apps/node-editor.mjs";
+import { registerQueries, requestCreatePersonalBoard, requestSuggestPolaroid } from "./net/queries.mjs";
+import { registerSettings } from "./settings.mjs";
 import { createBoard, findDefaultBoard, listBoards } from "./util.mjs";
 
 /** Abre um quadro específico, o quadro padrão, ou cria o quadro do grupo (se for Mestre). */
@@ -39,6 +41,9 @@ Hooks.once("init", () => {
     label: "ALEM_DO_VEU.Sheet.Label"
   });
 
+  registerSettings();
+  registerQueries();
+
   // API pública do módulo (ponto de extensão para adaptadores de sistema e macros).
   const mod = game.modules.get(MODULE_ID);
   if (mod) {
@@ -49,6 +54,7 @@ Hooks.once("init", () => {
       LinkEditor,
       LegendEditor,
       store,
+      queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
       openBoard,
       listBoards,
       findDefaultBoard,
