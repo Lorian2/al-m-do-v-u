@@ -1220,22 +1220,39 @@
     margin-right: auto;
   }
 
+  .alem-do-veu.adv-dialog .adv-btn-web {
+    border-color: rgba(212, 155, 42, 0.55);
+    color: #ffe3a3;
+  }
+
+  .alem-do-veu.adv-dialog .adv-btn-web:hover {
+    background: rgba(212, 155, 42, 0.28);
+    border-color: #f0c35a;
+    color: #fff;
+  }
+
   /* ---------------------------------------- */
   /*  Ficha da página no Diário               */
   /* ---------------------------------------- */
-  .alem-do-veu.adv-sheet-view .adv-sheet-card {
+  .alem-do-veu.adv-sheet-view {
     display: flex;
     flex-direction: column;
+    gap: 10px;
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-card {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 14px;
-    padding: 28px 20px;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
     border-radius: 6px;
     border: 1px solid rgba(180, 140, 95, 0.35);
     background:
       radial-gradient(circle at 50% 35%, rgba(120, 82, 48, 0.35), rgba(20, 14, 10, 0.85)),
       #2a1d14;
     color: #efe7dc;
-    text-align: center;
   }
 
   .alem-do-veu.adv-sheet-view[data-theme="kult"] .adv-sheet-card {
@@ -1243,6 +1260,67 @@
     background:
       radial-gradient(circle at 50% 35%, rgba(92, 16, 22, 0.35), rgba(10, 8, 9, 0.94)),
       #141012;
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(180, 140, 95, 0.4);
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .alem-do-veu.adv-sheet-view[data-theme="kult"] .adv-sheet-preview {
+    border-color: rgba(160, 28, 36, 0.52);
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview:hover {
+    border-color: #e6b85c;
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(230, 184, 92, 0.32);
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview-stage {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(240, 232, 220, 0.72);
+    font-size: 13px;
+    pointer-events: none;
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview-cta {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 4px;
+    background: rgba(18, 14, 12, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #f4ece0;
+    font-size: 12px;
+    pointer-events: none;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .alem-do-veu.adv-sheet-view .adv-sheet-preview:hover .adv-sheet-preview-cta {
+    background: #8f161d;
+    border-color: #d9464e;
+    color: #fff;
   }
 
   .alem-do-veu .adv-sheet-meta {

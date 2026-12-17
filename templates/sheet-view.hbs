@@ -18,5 +18,16 @@
         {{localize "ALEM_DO_VEU.Sheet.OpenBoard"}}
       </button>
     </div>
+
+    <div class="adv-sheet-preview" data-action="openBoard" role="button" tabindex="0" title="{{localize 'ALEM_DO_VEU.Sheet.OpenBoard'}}">
+      <div class="adv-sheet-preview-stage"></div>
+      {{#if isEmpty}}
+        <span class="adv-sheet-preview-empty">{{localize "ALEM_DO_VEU.Sheet.EmptyPreview"}}</span>
+      {{/if}}
+      <span class="adv-sheet-preview-cta">
+        <i class="fa-solid fa-up-right-from-square"></i>
+        {{localize "ALEM_DO_VEU.Sheet.ClickToOpen"}}
+      </span>
+    </div>
   </section>
 </div>

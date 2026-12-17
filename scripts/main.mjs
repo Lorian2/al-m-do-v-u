@@ -5,9 +5,10 @@
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
 import { k4ltAdapter } from "./adapters/k4lt.mjs";
 import {
-  buildCardFromDocument, getAdapter, getDocumentCardMeta, getSystemBoardDefaults,
-  listAdapters, registerAdapter, unregisterAdapter
+  buildCardFromDocument, getAdapter, getDocumentCardMeta, getDocumentRelations,
+  getSystemBoardDefaults, listAdapters, registerAdapter, unregisterAdapter
 } from "./adapters/registry.mjs";
+import { computeRadialPositions, importActorWeb } from "./adapters/web-import.mjs";
 import { BoardData } from "./data/board-model.mjs";
 import * as store from "./data/board-store.mjs";
 import { historyFor } from "./data/history.mjs";
@@ -96,7 +97,10 @@ Hooks.once("init", () => {
       listAdapters,
       buildCardFromDocument,
       getDocumentCardMeta,
+      getDocumentRelations,
       getSystemBoardDefaults,
+      computeRadialPositions,
+      importActorWeb,
       buildSampleBoardData,
       createSampleBoard,
       pinDocumentToBoard,

@@ -5,7 +5,8 @@
  * - Receptor do evento "Mostrar aos jogadores" (`showBoard`) via socket.
  */
 import { BOARD_TYPE, MODULE_ID } from "./constants.mjs";
-import { buildCardFromDocument } from "./adapters/registry.mjs";
+import { buildCardFromDocument, getDocumentRelations } from "./adapters/registry.mjs";
+import { importActorWeb } from "./adapters/web-import.mjs";
 import { BoardApp } from "./apps/board-app.mjs";
 import { centeredCardPos } from "./data/board-ops.mjs";
 import { recordedAddNode } from "./data/recorded-ops.mjs";
@@ -83,6 +84,29 @@ export async function pinDocumentToBoard(doc, { board = null } = {}) {
   return created;
 }
 
+/** Importa a teia de relacionamentos de um Ator no quadro ativo/padrão (ou cria o quadro do grupo se GM). */
+export async function importActorWebToBoard(actor, { board = null } = {}) {
+  if (!actor) return null;
+  let page = board;
+  let app = null;
+  if (!page) {
+    const resolved = resolveEditableBoard();
+    page = resolved.page;
+    app = resolved.app;
+  }
+  if (!page) {
+    if (game.user.isGM) page = await createBoard({ scope: "group" });
+    else {
+      ui.notifications.warn("ALEM_DO_VEU.Notify.NoEditableBoard", { localize: true });
+      return null;
+    }
+  }
+  return importActorWeb(page, actor, {
+    app,
+    hidden: Boolean(app?.canUseBackstage && app?.hiddenMode)
+  });
+}
+
 /** Abre o quadro padrão ou fecha a janela do Além do Véu se já houver uma aberta. */
 export async function toggleDefaultBoard() {
   const openApps = [...foundry.applications.instances.values()].filter(a => a instanceof BoardApp);
@@ -141,6 +165,24 @@ export function registerContextMenus() {
       });
     });
   }
+
+  Hooks.on("getActorContextOptions", (_app, options) => {
+    options.push({
+      label: "ALEM_DO_VEU.Context.ImportWeb",
+      icon: "fa-solid fa-diagram-project",
+      visible: li => {
+        if (!canPinAnything()) return false;
+        const id = li.closest?.("[data-entry-id]")?.dataset?.entryId ?? li.dataset?.entryId;
+        const actor = id ? game.actors?.get(id) : null;
+        return !!actor && getDocumentRelations(actor).length > 0;
+      },
+      onClick: (_event, li) => {
+        const id = li.closest?.("[data-entry-id]")?.dataset?.entryId ?? li.dataset?.entryId;
+        const actor = id ? game.actors?.get(id) : null;
+        if (actor) importActorWebToBoard(actor);
+      }
+    });
+  });
 
   Hooks.on("getJournalEntryPageContextOptions", (app, options) => {
     options.push({

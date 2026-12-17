@@ -255,5 +255,32 @@ export const k4ltAdapter = Object.freeze({
     }
 
     return rows;
+  },
+
+  /** Extrai a teia de itens `relationship` de um Ator k4lt (respeitando permissão de Dono/Mestre). */
+  getRelatedDocuments(doc, ctx = {}) {
+    if (!doc || !isActorDoc(doc) || !canSeePrivate(doc, ctx)) return [];
+    const rels = listItems(doc).filter(i => i.type === "relationship");
+    const strengthWord = i18nOr("ALEM_DO_VEU.Adapter.K4lt.Strength", "Vínculo");
+    return rels.map(item => {
+      const sys = item.system ?? {};
+      const summary = String(sys.summary ?? "").trim();
+      const hasStrength = sys.strength !== "" && sys.strength != null && Number.isFinite(Number(sys.strength));
+      const strengthText = hasStrength ? `${strengthWord} ${Number(sys.strength)}` : "";
+      const linkLabel = summary && strengthText
+        ? `${summary} (${strengthText})`
+        : (summary || strengthText);
+      const rawLink = String(sys.link ?? "").trim();
+      return {
+        name: String(item.name ?? "").trim() || summary,
+        targetUuid: rawLink || null,
+        fallbackUuid: item.uuid ?? null,
+        summary: summary || stripHtml(sys.description, 160),
+        linkType: "pact",
+        linkLabel,
+        img: typeof item.img === "string" && item.img ? item.img : null,
+        pin: "#d49b2a"
+      };
+    }).filter(r => r.name);
   }
 });

@@ -109,6 +109,39 @@ export function getDocumentCardMeta(doc, { systemId = null, user = null, isGM = 
   }
 }
 
+/**
+ * Retorna documentos relacionados a um documento (ex.: contatos ligados a um PJ no k4lt),
+ * usados pelo importador de teia de relacionamentos.
+ */
+export function getDocumentRelations(doc, { systemId = null, user = null, isGM = null } = {}) {
+  if (!doc) return [];
+  const adapter = getAdapter(systemId);
+  if (typeof adapter.getRelatedDocuments !== "function") return [];
+  const ctx = {
+    user: user ?? globalThis.game?.user ?? null,
+    isGM: isGM ?? Boolean(globalThis.game?.user?.isGM)
+  };
+  try {
+    const rows = adapter.getRelatedDocuments(doc, ctx);
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter(r => r && typeof r.name === "string" && r.name.trim())
+      .map(r => ({
+        name: r.name.trim(),
+        targetUuid: typeof r.targetUuid === "string" && r.targetUuid.trim() ? r.targetUuid.trim() : null,
+        fallbackUuid: typeof r.fallbackUuid === "string" && r.fallbackUuid.trim() ? r.fallbackUuid.trim() : null,
+        summary: String(r.summary ?? "").trim(),
+        linkType: String(r.linkType ?? "confirmed").trim() || "confirmed",
+        linkLabel: String(r.linkLabel ?? "").trim(),
+        img: typeof r.img === "string" && r.img.trim() ? r.img.trim() : null,
+        pin: typeof r.pin === "string" && r.pin.trim() ? r.pin.trim() : null
+      }));
+  } catch (err) {
+    console.warn(`alem-do-veu | Adaptador "${adapter.id}" falhou em getRelatedDocuments:`, err);
+    return [];
+  }
+}
+
 /** Retorna sugestões padrão de tema e legenda do sistema ativo (opcional na criação de quadros). */
 export function getSystemBoardDefaults(systemId = null) {
   const adapter = getAdapter(systemId);

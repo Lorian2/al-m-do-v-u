@@ -389,6 +389,29 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     await store.deleteBoard(sampleBoard);
     const boardDeleted = !sampleBoard.parent?.pages?.has(sampleId);
 
+    // 14. Integração extra k4lt + miniatura ao vivo no Diário (v1.3.0)
+    let k4ltWebImportOk = true;
+    if (game.system.id === "k4lt" && actor) {
+      const webPage = await api.createBoard({ name: "Teia Teste", scope: "group", theme: "kult" });
+      const webRes = await api.importActorWeb(webPage, actor);
+      const webHist = api.historyFor(webPage.uuid);
+      const createdBoth = !!webRes && webRes.nodesAdded >= 2 && webRes.linksAdded >= 1;
+      await webHist.undo();
+      const undoneAll = webPage.system.nodeCount === 0 && webPage.system.linkCount === 0;
+      k4ltWebImportOk = createdBoth && undoneAll;
+      await store.deleteBoard(webPage);
+    }
+
+    // Abre o Diário na página do quadro e verifica a miniatura ao vivo renderizada
+    let journalPreviewOk = false;
+    if (page.parent?.sheet) {
+      await page.parent.sheet.render({ force: true, pageId: page.id });
+      await new Promise(r => setTimeout(r, 350));
+      const previewNodes = page.parent.sheet.element?.querySelectorAll(".adv-sheet-preview-stage .adv-node").length ?? 0;
+      journalPreviewOk = previewNodes === page.system.nodeCount;
+      await page.parent.sheet.close();
+    }
+
     const v12Ok = {
       stampRendered,
       lockProtected,
@@ -397,7 +420,9 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       zoneDeleted,
       zoneRestored,
       boardRenamed,
-      boardDeleted
+      boardDeleted,
+      k4ltWebImportOk,
+      journalPreviewOk
     };
 
     const phase6Ok = {

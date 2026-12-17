@@ -104,6 +104,12 @@
         <span>{{linkedName}}</span>
       </span>
       <div class="adv-linked-actions">
+        {{#if relationsCount}}
+          <button type="button" class="adv-btn adv-btn-web" data-action="importWeb" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.ImportWebTooltip'}}">
+            <i class="fa-solid fa-diagram-project"></i>
+            <span>{{relationsCount}}</span>
+          </button>
+        {{/if}}
         <button type="button" class="adv-btn" data-action="openLinked" data-tooltip="{{localize 'ALEM_DO_VEU.NodeEditor.OpenDocument'}}">
           <i class="fa-solid fa-up-right-from-square"></i>
         </button>

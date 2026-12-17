@@ -11,7 +11,6 @@ import { boardSocket } from "../net/socket.mjs";
 import { playPin, playReveal, playString } from "../sound.mjs";
 
 const del = () => foundry.data.operators.ForcedDeletion.create();
-const { NONE } = CONST.DOCUMENT_OWNERSHIP_LEVELS;
 
 function ensureEditable(page) {
   if (!page?.isOwner) {
@@ -46,7 +45,7 @@ export async function ensureBackstagePage(page) {
   const [backstage] = await page.parent.createEmbeddedDocuments("JournalEntryPage", [{
     name: game.i18n.format("ALEM_DO_VEU.Backstage.AutoName", { board: page.name }),
     type: BOARD_TYPE,
-    ownership: { default: NONE },
+    ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE },
     system: { scope: "backstage", theme: page.system.theme }
   }]);
   await page.update({ "system.backstage": backstage.uuid });

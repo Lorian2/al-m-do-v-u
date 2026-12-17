@@ -3,7 +3,8 @@
  * polaroid, post-it (`note`), recorte datilografado (`clipping`) ou pergunta/hipótese (`question`).
  */
 import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS, STAMP_PRESETS } from "../constants.mjs";
-import { getDocumentCardMeta } from "../adapters/registry.mjs";
+import { getDocumentCardMeta, getDocumentRelations } from "../adapters/registry.mjs";
+import { importActorWeb } from "../adapters/web-import.mjs";
 import { NOTE_COLORS, PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
 import { resolveNodeTarget } from "../data/board-store.mjs";
 import { recordedAddNode, recordedDeleteNodes, recordedUpdateNode } from "../data/recorded-ops.mjs";
@@ -34,6 +35,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       pickColor: NodeEditor.#onPickColor,
       pickStamp: NodeEditor.#onPickStamp,
       openLinked: NodeEditor.#onOpenLinked,
+      importWeb: NodeEditor.#onImportWeb,
       unlink: NodeEditor.#onUnlink,
       deleteNode: NodeEditor.#onDelete
     },
@@ -124,6 +126,9 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const d = this.draft;
     const linkedDoc = d.uuid ? await fromUuid(d.uuid).catch(() => null) : null;
     const linkedMeta = linkedDoc ? getDocumentCardMeta(linkedDoc) : [];
+    const relationsCount = (!this.suggestMode && this.page.isOwner && linkedDoc)
+      ? getDocumentRelations(linkedDoc).length
+      : 0;
     const canToggleHidden = game.user.isGM && !this.suggestMode && this.page.system.scope !== "backstage";
     const defaultCardColor = d.kind === "note" ? DEFAULT_NOTE_COLOR : DEFAULT_QUESTION_COLOR;
     const activeColor = String(d.color || defaultCardColor);
@@ -168,7 +173,8 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       rotation: d.rotation,
       uuid: d.uuid,
       linkedName: linkedDoc?.name ?? d.uuid,
-      linkedMeta
+      linkedMeta,
+      relationsCount
     });
   }
 
@@ -249,6 +255,14 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onOpenLinked() {
     if (this.draft.uuid) await openLinkedDocument(this.draft.uuid);
+  }
+
+  static async #onImportWeb() {
+    if (!this.draft.uuid || !this.page.isOwner) return;
+    const doc = await fromUuid(this.draft.uuid).catch(() => null);
+    if (!doc) return;
+    await importActorWeb(this.page, doc, { hidden: this.draft.hidden });
+    await this.close();
   }
 
   static #onUnlink() {

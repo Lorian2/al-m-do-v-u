@@ -32,9 +32,10 @@ import { BoardHistory } from "../scripts/data/history.mjs";
 import { stripHtml } from "../scripts/adapters/generic.mjs";
 import { k4ltAdapter } from "../scripts/adapters/k4lt.mjs";
 import {
-  buildCardFromDocument, getAdapter, getDocumentCardMeta, getSystemBoardDefaults,
-  listAdapters, registerAdapter, unregisterAdapter
+  buildCardFromDocument, getAdapter, getDocumentCardMeta, getDocumentRelations,
+  getSystemBoardDefaults, listAdapters, registerAdapter, unregisterAdapter
 } from "../scripts/adapters/registry.mjs";
+import { computeRadialPositions } from "../scripts/adapters/web-import.mjs";
 import { buildSampleBoardData } from "../scripts/data/starter-board.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -521,4 +522,43 @@ test("board-ops: carimbos (resolveStampVisual), busca por carimbo e zoneRectForN
   ]);
   assert.ok(zr.x < 0 && zr.y < 0);
   assert.ok(zr.width >= 480 && zr.height >= 314);
+});
+
+test("adapters/k4lt + web-import: extrai relacionamentos respeitando permissões e calcula posições radiais", () => {
+  registerAdapter("k4lt", k4ltAdapter);
+  const pc = {
+    documentName: "Actor",
+    type: "pc",
+    name: "Rebecca Cooper",
+    uuid: "Actor.pc1",
+    isOwner: false,
+    items: [
+      {
+        type: "relationship",
+        name: "The Shadow Man",
+        uuid: "Actor.pc1.Item.r1",
+        img: "icons/svg/item-bag.svg",
+        system: { summary: "Knows too much", link: "Actor.wRi9SqyQiAhllpLR", strength: 2 }
+      }
+    ]
+  };
+
+  // Não-dono não pode raspar relacionamentos privados
+  assert.deepEqual(getDocumentRelations(pc, { systemId: "k4lt", isGM: false }), []);
+
+  // Mestre ou Dono extrai a teia completa com linkType pact e targetUuid
+  const rels = getDocumentRelations(pc, { systemId: "k4lt", isGM: true });
+  assert.equal(rels.length, 1);
+  assert.equal(rels[0].targetUuid, "Actor.wRi9SqyQiAhllpLR");
+  assert.equal(rels[0].linkType, "pact");
+  assert.ok(rels[0].linkLabel.includes("Knows too much"));
+  assert.ok(rels[0].linkLabel.includes("2"));
+
+  const pts = computeRadialPositions({ x: 100, y: 200 }, 4, { radius: 200 });
+  assert.equal(pts.length, 4);
+  for (const pt of pts) {
+    const dist = Math.hypot(pt.x - 100, pt.y - 200);
+    assert.ok(Math.abs(dist - 200) <= 2);
+  }
+  unregisterAdapter("k4lt");
 });

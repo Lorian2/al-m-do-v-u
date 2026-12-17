@@ -19,7 +19,9 @@
     },
     "Sheet": {
       "Label": "Investigation Board (Beyond the Veil)",
-      "OpenBoard": "Open board"
+      "OpenBoard": "Open board",
+      "ClickToOpen": "Click to open interactive board",
+      "EmptyPreview": "Empty board — click to start investigating"
     },
     "Scope": {
       "group": "Group",
@@ -242,6 +244,7 @@
       "LockToggle": "Lock / unlock card",
       "Rotation": "Tilt",
       "OpenDocument": "Open linked document",
+      "ImportWebTooltip": "Import this character's relationship web onto the board",
       "Unlink": "Unlink document",
       "Untitled": "Untitled"
     },
@@ -282,7 +285,8 @@
       }
     },
     "Context": {
-      "PinToBoard": "Pin to Beyond the Veil"
+      "PinToBoard": "Pin to Beyond the Veil",
+      "ImportWeb": "Import relationship web (Beyond the Veil)"
     },
     "Notify": {
       "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
@@ -299,6 +303,8 @@
       "ExportedPng": "Board exported as {file}.",
       "ShownToPlayers": "Board {board} shown to connected players.",
       "PinnedToBoard": "{name} pinned to board {board}.",
+      "WebImported": "Imported {name}'s web into {board}: {nodes} card(s) and {links} string(s).",
+      "NoRelationsFound": "{name} has no relationships to import.",
       "NoUploadPermission": "You do not have permission to upload image files on this server.",
       "UploadFailed": "Could not upload the image to the server.",
       "DocumentNotFound": "The document linked to this card no longer exists.",

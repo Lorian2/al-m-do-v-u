@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0] - 2026-12-17
+
+### Integração Extra com `k4lt` e Miniatura no Diário
+- **Importar teia de Relacionamentos (`k4lt`):** extrai os itens `relationship` de um PJ (respeitando permissão de Dono/Mestre), resolve automaticamente os Atores ligados em `system.link`, reaproveita cartões já existentes, posiciona os novos contatos em leque radial ao redor do personagem e conecta todos por fios de *Pacto / Vínculo* com resumo e força — tudo desfazível num único `Ctrl+Z`. Acessível pelo clique direito no Ator na barra lateral ou pelo botão no `NodeEditor`.
+- **Extensível para outros sistemas:** novo gancho opcional `getRelatedDocuments(doc, ctx)` no contrato de adaptadores (`api.getDocumentRelations`, `api.importActorWeb`).
+- **Miniatura ao vivo na ficha do Diário (`BoardSheet`):** páginas de quadro dentro do Diário agora exibem uma prévia visual ao vivo do quadro (em modo leitura, sincronizada com atualizações e redimensionamento); clicar na prévia abre a janela interativa completa.
+
 ## [1.2.0] - 2026-12-17
 
 ### Clima Policial / KULT e Organização em Campanhas Longas

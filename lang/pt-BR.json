@@ -19,7 +19,9 @@
     },
     "Sheet": {
       "Label": "Quadro de Investigação (Além do Véu)",
-      "OpenBoard": "Abrir quadro"
+      "OpenBoard": "Abrir quadro",
+      "ClickToOpen": "Clique para abrir o quadro interativo",
+      "EmptyPreview": "Quadro vazio — clique para começar a investigar"
     },
     "Scope": {
       "group": "Grupo",
@@ -242,6 +244,7 @@
       "LockToggle": "Travar / destravar cartão",
       "Rotation": "Inclinação",
       "OpenDocument": "Abrir documento ligado",
+      "ImportWebTooltip": "Importar teia de relacionamentos deste personagem para o quadro",
       "Unlink": "Desvincular documento",
       "Untitled": "Sem legenda"
     },
@@ -282,7 +285,8 @@
       }
     },
     "Context": {
-      "PinToBoard": "Pregar no Além do Véu"
+      "PinToBoard": "Pregar no Além do Véu",
+      "ImportWeb": "Importar teia de relacionamentos (Além do Véu)"
     },
     "Notify": {
       "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
@@ -299,6 +303,8 @@
       "ExportedPng": "Quadro exportado como {file}.",
       "ShownToPlayers": "Quadro {board} exibido para os jogadores conectados.",
       "PinnedToBoard": "{name} pregado no quadro {board}.",
+      "WebImported": "Teia de {name} importada em {board}: {nodes} cartão(ões) e {links} fio(s).",
+      "NoRelationsFound": "{name} não possui relacionamentos para importar.",
       "NoUploadPermission": "Você não tem permissão para enviar arquivos de imagem neste servidor.",
       "UploadFailed": "Não foi possível enviar a imagem para o servidor.",
       "DocumentNotFound": "O documento ligado a este cartão não existe mais.",

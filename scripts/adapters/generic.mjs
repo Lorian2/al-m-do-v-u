@@ -49,5 +49,10 @@ export const genericAdapter = Object.freeze({
   /** Metadados extras exibidos no NodeEditor quando o cartão está ligado a um documento. */
   getCardMeta() {
     return [];
+  },
+
+  /** Documentos relacionados (ex.: teia de Relacionamentos de um PJ no k4lt). */
+  getRelatedDocuments() {
+    return [];
   }
 });
