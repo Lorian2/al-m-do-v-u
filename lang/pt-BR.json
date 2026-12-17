@@ -70,6 +70,9 @@
       "LinkMode": "Fio",
       "LinkModeTooltip": "Modo Fio: clique em um cartão e depois em outro para ligá-los (Esc cancela)",
       "LinkCardTooltip": "Ligar fio a partir deste cartão (depois clique no destino)",
+      "UndoTooltip": "Desfazer (Ctrl+Z)",
+      "RedoTooltip": "Refazer (Ctrl+Y)",
+      "ShowPlayersTooltip": "Mostrar este quadro aos jogadores (foca o cartão selecionado se houver)",
       "SearchPlaceholder": "Buscar pistas...",
       "FocusTooltip": "Focar no cartão selecionado e nas ligações diretas dele",
       "ExportPngTooltip": "Exportar o quadro público em PNG",
@@ -238,8 +241,18 @@
         }
       }
     },
+    "Keybindings": {
+      "ToggleBoard": {
+        "Name": "Abrir / fechar Além do Véu",
+        "Hint": "Abre o quadro de investigação padrão ou fecha a janela aberta."
+      }
+    },
+    "Context": {
+      "PinToBoard": "Pregar no Além do Véu"
+    },
     "Notify": {
       "NoBoardsYet": "Nenhum quadro de investigação disponível ainda. Peça ao Mestre para criar um.",
+      "NoEditableBoard": "Você não tem permissão para editar nenhum quadro de investigação.",
       "NoActiveScene": "Nenhuma cena ativa para projetar o quadro.",
       "ReadOnlyBoard": "Você só tem permissão de leitura neste quadro.",
       "GMOnly": "Apenas o Mestre pode realizar esta ação.",
@@ -250,6 +263,10 @@
       "PersonalBoardsDisabled": "A criação de quadros pessoais está desativada neste mundo.",
       "QueryFailed": "Não foi possível completar o pedido ao Mestre: {error}",
       "ExportedPng": "Quadro exportado como {file}.",
+      "ShownToPlayers": "Quadro {board} exibido para os jogadores conectados.",
+      "PinnedToBoard": "{name} pregado no quadro {board}.",
+      "NoUploadPermission": "Você não tem permissão para enviar arquivos de imagem neste servidor.",
+      "UploadFailed": "Não foi possível enviar a imagem para o servidor.",
       "DocumentNotFound": "O documento ligado a este cartão não existe mais.",
       "NoPermission": "Você não tem permissão para abrir o documento ligado a este cartão."
     }

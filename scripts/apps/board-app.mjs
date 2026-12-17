@@ -3,16 +3,19 @@
  * Um quadro = uma página "alem-do-veu.board". Uma janela por página.
  * Para o Mestre, mescla automaticamente a página de bastidores (cartões e fios ocultos).
  */
-import { BOARD_TYPE, MODULE_ID } from "../constants.mjs";
+import { BOARD_TYPE, cardMetricsOf, MODULE_ID } from "../constants.mjs";
 import { buildCardFromDocument, getSystemBoardDefaults } from "../adapters/registry.mjs";
 import { centeredCardPos, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
+import { getBackstagePage, revealAllBackstage, setTheme } from "../data/board-store.mjs";
+import { historyFor } from "../data/history.mjs";
 import {
-  addLink, addNode, deleteLink, deleteNodes, getBackstagePage,
-  hideNode, moveNodes, revealAllBackstage, revealNode, setTheme
-} from "../data/board-store.mjs";
+  recordedAddLink, recordedAddNode, recordedDeleteLink, recordedDeleteNodes,
+  recordedHideNode, recordedMoveNodes, recordedRevealNode
+} from "../data/recorded-ops.mjs";
 import { createSampleBoard } from "../data/starter-board.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
-import { bindBoardPresence } from "../net/socket.mjs";
+import { bindBoardPresence, boardSocket } from "../net/socket.mjs";
+import { extractImageFiles, uploadBoardImage } from "../net/upload.mjs";
 import { promptProjectBoard } from "../scene/layer.mjs";
 import { exportBoardToPng } from "../render/export-png.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
@@ -42,7 +45,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       toggleHiddenMode: BoardApp.#onToggleHiddenMode,
       toggleBackstageVisible: BoardApp.#onToggleBackstageVisible,
       revealAll: BoardApp.#onRevealAll,
+      showPlayers: BoardApp.#onShowPlayers,
       projectScene: BoardApp.#onProjectScene,
+      undo: BoardApp.#onUndo,
+      redo: BoardApp.#onRedo,
       toggleTheme: BoardApp.#onToggleTheme,
       toggleLinkMode: BoardApp.#onToggleLinkMode,
       toggleFocus: BoardApp.#onToggleFocus,
@@ -99,6 +105,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.searchQuery = "";
     this.focusMode = false;
     this.linkMode = false;
+    this.history = historyFor(page.uuid);
+    this._lastCursorWorld = null;
+    this._pendingFocus = null;
+    this._windowAbort = null;
     this._hooks = [];
     this._presenceAbort = null;
     this._saveTimer = null;
@@ -148,7 +158,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canSuggest: !canEdit,
       canCreateBoard,
       canUseBackstage: this.canUseBackstage,
+      canShowPlayers: game.user.isGM && this.page.system.scope !== "backstage",
       canProjectScene: game.user.isGM && !!canvas?.scene && this.page.system.scope !== "backstage",
+      canUndo: this.history.canUndo,
+      canRedo: this.history.canRedo,
       hiddenMode: this.hiddenMode,
       showBackstage: this.showBackstage,
       hiddenTotal: merged.hiddenNodeCount + merged.hiddenLinkCount,
@@ -241,6 +254,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.renderer?.destroy();
     this._presenceAbort?.abort();
     this._presenceAbort = new AbortController();
+    this._windowAbort?.abort();
+    this._windowAbort = new AbortController();
+    this.history.addEventListener("change", () => this.#updateHistoryButtons(), { signal: this._windowAbort.signal });
+    this.#bindWindowShortcuts(this._windowAbort.signal);
     this.renderer = new BoardRenderer(stage, {
       editable: this.page.isOwner,
       canHide: this.canUseBackstage,
@@ -264,6 +281,11 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     bindBoardPresence(this.renderer, this.page.uuid, this._presenceAbort.signal);
     this.renderer.sync(this.mergedData());
     this.#restoreView();
+    if (this._pendingFocus) {
+      const pending = this._pendingFocus;
+      this._pendingFocus = null;
+      requestAnimationFrame(() => this.#applyFocusOnNode(pending.nodeId, pending.opts));
+    }
   }
 
   _onClose(options) {
@@ -271,6 +293,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const [name, id] of this._hooks) Hooks.off(name, id);
     this._hooks = [];
     this.#saveView();
+    this._windowAbort?.abort();
+    this._windowAbort = null;
     this._presenceAbort?.abort();
     this._presenceAbort = null;
     this.interaction?.destroy();
@@ -291,26 +315,29 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       this.linkMode = !!e.detail.active;
       this.render({ parts: ["toolbar"] });
     });
+    r.addEventListener("cursormove", e => {
+      this._lastCursorWorld = { x: e.detail.x, y: e.detail.y };
+    });
     r.addEventListener("nodesmove", async e => {
-      await moveNodes(this.page, e.detail.positions);
+      await recordedMoveNodes(this.page, e.detail.positions, e.detail.prevPositions);
     });
     r.addEventListener("nodeedit", e => {
       NodeEditor.open(this.page, { nodeId: e.detail.id });
     });
     r.addEventListener("nodesdelete", async e => {
-      await deleteNodes(this.page, e.detail.ids);
+      await recordedDeleteNodes(this.page, e.detail.ids);
     });
     r.addEventListener("nodereveal", async e => {
-      await revealNode(this.page, e.detail.id);
+      await recordedRevealNode(this.page, e.detail.id);
     });
     r.addEventListener("nodehide", async e => {
-      await hideNode(this.page, e.detail.id);
+      await recordedHideNode(this.page, e.detail.id);
     });
     r.addEventListener("nodeopen", async e => {
       await openLinkedDocument(e.detail.uuid);
     });
     r.addEventListener("linkcreate", async e => {
-      await addLink(this.page, {
+      await recordedAddLink(this.page, {
         from: e.detail.from,
         to: e.detail.to,
         type: this.currentLinkType,
@@ -321,14 +348,113 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       LinkEditor.open(this.page, e.detail.id);
     });
     r.addEventListener("linkdelete", async e => {
-      await deleteLink(this.page, e.detail.id);
+      await recordedDeleteLink(this.page, e.detail.id);
     });
     r.addEventListener("dropdocument", async e => {
       await this.#onDrop(e.detail.event, e.detail.world);
     });
   }
 
+  /** Enquadra e destaca um cartão público (usado quando o Mestre clica em "Mostrar aos jogadores"). */
+  focusOnNode(nodeId, opts = {}) {
+    if (!nodeId) return;
+    if (!this.renderer) {
+      this._pendingFocus = { nodeId, opts };
+      return;
+    }
+    this.#applyFocusOnNode(nodeId, opts);
+  }
+
+  #applyFocusOnNode(nodeId, { pingBy = "", pingColor = "#e6b85c" } = {}) {
+    if (!this.renderer) return;
+    const node = this.page.system.nodes?.[nodeId];
+    if (!node) return;
+    this.renderer.fit([nodeId]);
+    this.renderer.selectNode(nodeId);
+    const m = cardMetricsOf(node.kind);
+    this.renderer.showPing({
+      x: node.x + m.width / 2,
+      y: node.y + m.height / 2,
+      nodeId,
+      color: pingColor,
+      name: pingBy
+    });
+  }
+
+  #updateHistoryButtons() {
+    const undoBtn = this.element?.querySelector('[data-action="undo"]');
+    if (undoBtn) undoBtn.disabled = !this.history.canUndo;
+    const redoBtn = this.element?.querySelector('[data-action="redo"]');
+    if (redoBtn) redoBtn.disabled = !this.history.canRedo;
+  }
+
+  #bindWindowShortcuts(signal) {
+    const el = this.element;
+    if (!el) return;
+
+    const isTypingTarget = target => {
+      const tag = target?.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable;
+    };
+
+    // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z para Desfazer e Refazer
+    el.addEventListener("keydown", async event => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (!this.page.isOwner || isTypingTarget(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        await this.history.undo();
+      } else if (key === "y" || (key === "z" && event.shiftKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+        await this.history.redo();
+      }
+    }, { signal });
+
+    // Ctrl+V: colar imagem da área de transferência (faz upload automático e cria Polaroid)
+    el.addEventListener("paste", async event => {
+      if (isTypingTarget(event.target)) return;
+      const files = extractImageFiles(event.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const base = this._lastCursorWorld ?? this.renderer?.viewportCenter?.() ?? { x: 0, y: 0 };
+      await this.#importImageFiles(files, base);
+    }, { signal });
+  }
+
+  async #importImageFiles(files, world) {
+    let offset = 0;
+    for (const file of files) {
+      const path = await uploadBoardImage(file);
+      if (!path) continue;
+      const card = { kind: "polaroid", img: path, caption: "", uuid: null };
+      const pos = centeredCardPos(world.x + offset, world.y + offset, "polaroid");
+      offset += 26;
+      if (!this.page.isOwner) {
+        NodeEditor.open(this.page, { kind: "polaroid", position: pos, suggest: true, initial: card });
+        return;
+      }
+      const created = await recordedAddNode(this.page, {
+        ...pos,
+        ...card,
+        hidden: this.canUseBackstage && this.hiddenMode
+      });
+      if (created) this.renderer?.select("node", created.id);
+    }
+  }
+
   async #onDrop(event, world) {
+    // 1. Arquivos de imagem arrastados direto do computador do usuário
+    const files = extractImageFiles(event.dataTransfer);
+    if (files.length) {
+      await this.#importImageFiles(files, world);
+      return;
+    }
+
+    // 2. Documentos do Foundry (Ator, Item, Diário, Página, Cena)
     const dragData = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
     let doc = null;
     if (dragData?.uuid) {
@@ -355,7 +481,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       return;
     }
 
-    const created = await addNode(this.page, {
+    const created = await recordedAddNode(this.page, {
       ...pos,
       ...card,
       hidden: this.canUseBackstage && this.hiddenMode
@@ -556,6 +682,27 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     await setTheme(this.page, this.page.system.theme === "kult" ? "cork" : "kult");
   }
 
+  static async #onShowPlayers() {
+    if (!game.user.isGM || this.page.system.scope === "backstage") return;
+    // Se houver 1 cartão PÚBLICO selecionado, foca nele; nunca envia id de cartão oculto
+    const sel = this.renderer?.selection;
+    const focusNodeId = (sel?.kind === "node" && sel.ids.length === 1 && sel.id in this.page.system.nodes)
+      ? sel.id
+      : null;
+    boardSocket.emitShowBoard(this.page.uuid, focusNodeId);
+    ui.notifications.info(game.i18n.format("ALEM_DO_VEU.Notify.ShownToPlayers", { board: this.page.name }));
+  }
+
+  static async #onUndo() {
+    if (!this.page.isOwner) return;
+    await this.history.undo();
+  }
+
+  static async #onRedo() {
+    if (!this.page.isOwner) return;
+    await this.history.redo();
+  }
+
   static async #onProjectScene() {
     if (!game.user.isGM || !canvas?.scene) return;
     await promptProjectBoard(canvas.scene, this.page);
@@ -587,8 +734,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onDeleteSelected() {
     if (!this.page.isOwner || !this.renderer) return;
     const sel = this.renderer.selection;
-    if (sel.kind === "node" && sel.ids.length) await deleteNodes(this.page, sel.ids);
-    else if (sel.kind === "link" && sel.id) await deleteLink(this.page, sel.id);
+    if (sel.kind === "node" && sel.ids.length) await recordedDeleteNodes(this.page, sel.ids);
+    else if (sel.kind === "link" && sel.id) await recordedDeleteLink(this.page, sel.id);
   }
 
   static #onSelectLinkType(event, target) {

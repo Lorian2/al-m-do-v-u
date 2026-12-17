@@ -3,7 +3,8 @@
  */
 import { MODULE_ID } from "../constants.mjs";
 import { sortedLegendEntries } from "../data/board-ops.mjs";
-import { deleteLink, resolveLinkTarget, resolveNodeTarget, updateLink } from "../data/board-store.mjs";
+import { resolveLinkTarget, resolveNodeTarget } from "../data/board-store.mjs";
+import { recordedDeleteLink, recordedUpdateLink } from "../data/recorded-ops.mjs";
 import { legendLabel } from "../util.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -81,7 +82,7 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #onDelete() {
-    await deleteLink(this.page, this.linkId);
+    await recordedDeleteLink(this.page, this.linkId);
     await this.close();
   }
 
@@ -94,6 +95,6 @@ export class LinkEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     if (game.user.isGM && this.page.system.scope !== "backstage" && "hidden" in data) {
       patch.hidden = Boolean(data.hidden);
     }
-    await updateLink(this.page, this.linkId, patch);
+    await recordedUpdateLink(this.page, this.linkId, patch);
   }
 }

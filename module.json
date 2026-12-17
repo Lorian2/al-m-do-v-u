@@ -2,7 +2,7 @@
   "id": "alem-do-veu",
   "title": "Além do Véu",
   "description": "Quadro de investigação para qualquer sistema: polaroids presas com alfinetes e fios que ligam pistas, suspeitos e lugares. Feito para KULT: Divindade Perdida.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14"
@@ -44,7 +44,7 @@
   },
   "url": "https://github.com/Lorian2/al-m-do-v-u",
   "manifest": "https://github.com/Lorian2/al-m-do-v-u/releases/latest/download/module.json",
-  "download": "https://github.com/Lorian2/al-m-do-v-u/releases/download/v1.0.1/alem-do-veu.zip",
+  "download": "https://github.com/Lorian2/al-m-do-v-u/releases/download/v1.1.0/alem-do-veu.zip",
   "readme": "https://github.com/Lorian2/al-m-do-v-u/blob/main/README.md",
   "changelog": "https://github.com/Lorian2/al-m-do-v-u/blob/main/CHANGELOG.md",
   "bugs": "https://github.com/Lorian2/al-m-do-v-u/issues"

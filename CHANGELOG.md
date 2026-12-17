@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0] - 2026-12-17
+
+### Agilidade na Mesa
+- **Colar imagem (`Ctrl+V`) e arrastar arquivo do PC:** cole prints da área de transferência direto no quadro ou arraste imagens do computador (na janela ou na projeção na cena); o módulo faz upload automático em `worlds/<mundo>/alem-do-veu/` e já prega a Polaroid no cursor.
+- **Desfazer / Refazer (`Ctrl+Z` / `Ctrl+Y`):** pilha de histórico por quadro na sessão (com botões na barra) cobrindo criação, movimento em lote, edição, ocultação/revelação e exclusão (restaurando inclusive os fios ligados aos cartões excluídos).
+- **Mostrar aos jogadores:** botão para o Mestre abrir o quadro atual na tela de todos os jogadores conectados via socket — se houver um cartão público selecionado, enquadra e dispara ping nele automaticamente (sem nunca vazar bastidores).
+- **Atalho global (`Shift+B`) e menu "Pregar no Além do Véu":** atalho configurável nos Controles do Foundry para abrir/fechar o quadro, além de ação de clique direito na barra lateral (Atores, Itens, Diários, Páginas e Cenas) para pregar pistas mesmo com o quadro fechado.
+
 ## [1.0.1] - 2026-12-17
 
 ### Correção e melhoria na ligação de fios

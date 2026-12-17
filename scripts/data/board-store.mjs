@@ -102,8 +102,8 @@ function serializeLink(link) {
 
 /** Cria um novo cartão (polaroid, post-it, recorte ou pergunta) no quadro ou nos bastidores. */
 export async function addNode(page, {
-  kind = "polaroid", x = 0, y = 0, img = null, caption = "", body = "", color = null,
-  uuid = null, pin = DEFAULT_PIN, rotation = null, hidden = false, author = null
+  id = null, kind = "polaroid", x = 0, y = 0, img = null, caption = "", body = "", color = null,
+  uuid = null, pin = DEFAULT_PIN, rotation = null, hidden = false, author = null, silent = false
 } = {}) {
   let target = page;
   if (hidden) {
@@ -114,7 +114,7 @@ export async function addNode(page, {
     return null;
   }
 
-  const id = foundry.utils.randomID();
+  const nodeId = id || foundry.utils.randomID();
   const node = {
     kind: NODE_KINDS.includes(kind) ? kind : "polaroid",
     x: roundCoord(x),
@@ -129,9 +129,9 @@ export async function addNode(page, {
     author: author || game.user.id,
     createdAt: Date.now()
   };
-  await target.update({ [`system.nodes.${id}`]: node });
-  playPin();
-  return { id, node, hidden: !!hidden };
+  await target.update({ [`system.nodes.${nodeId}`]: node });
+  if (!silent) playPin();
+  return { id: nodeId, node, hidden: !!hidden };
 }
 
 /** Alias de compatibilidade: cria uma nova polaroid no quadro (ou nos bastidores). */
@@ -267,12 +267,71 @@ export async function hideNode(page, id) {
 /*  Fios                                    */
 /* ---------------------------------------- */
 
+/** Captura cartões (e todos os fios ligados a eles, públicos ou bastidores) antes de excluir, para Undo. */
+export function captureNodesSnapshot(page, ids = []) {
+  const publicNodes = {};
+  const publicLinks = {};
+  const backstageNodes = {};
+  const backstageLinks = {};
+  const bs = getBackstagePage(page);
+
+  for (const id of new Set(ids)) {
+    const found = resolveNodeTarget(page, id);
+    if (!found) continue;
+    if (found.hidden) {
+      backstageNodes[id] = serializeNode(found.node);
+      for (const lid of findConnectedLinkIds(bs?.system?.links, id)) {
+        backstageLinks[lid] = serializeLink(bs.system.links[lid]);
+      }
+    } else {
+      publicNodes[id] = serializeNode(found.node);
+      for (const lid of findConnectedLinkIds(page.system.links, id)) {
+        publicLinks[lid] = serializeLink(page.system.links[lid]);
+      }
+      if (bs) {
+        for (const lid of findConnectedLinkIds(bs.system.links, id)) {
+          backstageLinks[lid] = serializeLink(bs.system.links[lid]);
+        }
+      }
+    }
+  }
+  return { publicNodes, publicLinks, backstageNodes, backstageLinks };
+}
+
+/** Captura um único fio antes de excluir ou editar, para Undo. */
+export function captureLinkSnapshot(page, id) {
+  const found = resolveLinkTarget(page, id);
+  if (!found) return null;
+  return { id, hidden: found.hidden, link: serializeLink(found.link) };
+}
+
+/** Restaura um lote de cartões e fios previamente capturado (usado pelo Undo). */
+export async function restoreSnapshot(page, {
+  publicNodes = {}, publicLinks = {}, backstageNodes = {}, backstageLinks = {}
+} = {}) {
+  const pubUpdate = {};
+  for (const [id, node] of Object.entries(publicNodes)) pubUpdate[`system.nodes.${id}`] = serializeNode(node);
+  for (const [id, link] of Object.entries(publicLinks)) pubUpdate[`system.links.${id}`] = serializeLink(link);
+  if (Object.keys(pubUpdate).length && ensureEditable(page)) {
+    await page.update(pubUpdate);
+  }
+
+  const bsUpdate = {};
+  for (const [id, node] of Object.entries(backstageNodes)) bsUpdate[`system.nodes.${id}`] = serializeNode(node);
+  for (const [id, link] of Object.entries(backstageLinks)) bsUpdate[`system.links.${id}`] = serializeLink(link);
+  if (Object.keys(bsUpdate).length && game.user.isGM) {
+    const bs = await ensureBackstagePage(page);
+    if (bs) await bs.update(bsUpdate);
+  }
+  return true;
+}
+
 /**
  * Liga dois cartões com um fio.
  * Se qualquer ponta estiver nos bastidores (ou `hidden: true`), o fio vai para os bastidores
  * para nunca vazar ou criar fios quebrados no quadro público.
  */
-export async function addLink(page, { from, to, type, label = "", hidden = false }) {
+export async function addLink(page, { id = null, from, to, type, label = "", hidden = false, silent = false }) {
   if (!from || !to || from === to) return null;
   const fromFound = resolveNodeTarget(page, from);
   const toFound = resolveNodeTarget(page, to);
@@ -294,14 +353,15 @@ export async function addLink(page, { from, to, type, label = "", hidden = false
   // Evita duplicata entre o mesmo par na mesma camada
   const existing = findExistingLink(target.system.links, from, to);
   if (existing) {
-    const [existingId] = existing;
+    const [existingId, prevLink] = existing;
+    const prev = serializeLink(prevLink);
     const patch = { [`system.links.${existingId}.type`]: resolvedType };
     if (label) patch[`system.links.${existingId}.label`] = String(label).trim();
     await target.update(patch);
-    return { id: existingId, updated: true, hidden: mustHide };
+    return { id: existingId, updated: true, prev, hidden: mustHide };
   }
 
-  const id = foundry.utils.randomID();
+  const linkId = id || foundry.utils.randomID();
   const link = {
     from,
     to,
@@ -309,9 +369,9 @@ export async function addLink(page, { from, to, type, label = "", hidden = false
     label: String(label ?? "").trim(),
     author: game.user.id
   };
-  await target.update({ [`system.links.${id}`]: link });
-  playString();
-  return { id, link, updated: false, hidden: mustHide };
+  await target.update({ [`system.links.${linkId}`]: link });
+  if (!silent) playString();
+  return { id: linkId, link, updated: false, hidden: mustHide };
 }
 
 /** Atualiza tipo e/ou rótulo (e opcionalmente visibilidade) de um fio. */

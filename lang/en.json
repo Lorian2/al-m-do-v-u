@@ -70,6 +70,9 @@
       "LinkMode": "String",
       "LinkModeTooltip": "String Mode: click a card then click another to connect them (Esc cancels)",
       "LinkCardTooltip": "Connect a string from this card (then click target card)",
+      "UndoTooltip": "Undo (Ctrl+Z)",
+      "RedoTooltip": "Redo (Ctrl+Y)",
+      "ShowPlayersTooltip": "Show this board to players (focuses selected card if any)",
       "SearchPlaceholder": "Search clues...",
       "FocusTooltip": "Focus on selected card and its direct connections",
       "ExportPngTooltip": "Export public board to PNG",
@@ -238,8 +241,18 @@
         }
       }
     },
+    "Keybindings": {
+      "ToggleBoard": {
+        "Name": "Toggle Beyond the Veil board",
+        "Hint": "Opens the default investigation board or closes the currently open board window."
+      }
+    },
+    "Context": {
+      "PinToBoard": "Pin to Beyond the Veil"
+    },
     "Notify": {
       "NoBoardsYet": "No investigation board is available yet. Ask the GM to create one.",
+      "NoEditableBoard": "You do not have permission to edit any investigation board.",
       "NoActiveScene": "No active scene available to project the board onto.",
       "ReadOnlyBoard": "You have read-only access to this board.",
       "GMOnly": "Only the GM can perform this action.",
@@ -250,6 +263,10 @@
       "PersonalBoardsDisabled": "Personal boards are disabled in this world.",
       "QueryFailed": "Could not complete GM request: {error}",
       "ExportedPng": "Board exported as {file}.",
+      "ShownToPlayers": "Board {board} shown to connected players.",
+      "PinnedToBoard": "{name} pinned to board {board}.",
+      "NoUploadPermission": "You do not have permission to upload image files on this server.",
+      "UploadFailed": "Could not upload the image to the server.",
       "DocumentNotFound": "The document linked to this card no longer exists.",
       "NoPermission": "You do not have permission to open the document linked to this card."
     }

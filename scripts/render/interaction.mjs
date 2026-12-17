@@ -309,7 +309,10 @@ export class BoardInteraction {
         if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
         if (drag.moved) this.#emit("nodehold", { id: null });
         if (drag.moved && !cancelled) {
-          this.#emit("nodesmove", { positions: drag.current });
+          this.#emit("nodesmove", {
+            positions: drag.current,
+            prevPositions: Object.fromEntries(drag.origins)
+          });
         } else if (drag.moved && cancelled) {
           this.renderer.clearLivePositions();
           if (this.renderer.data) this.renderer.sync(this.renderer.data);

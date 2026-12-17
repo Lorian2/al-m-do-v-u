@@ -47,6 +47,13 @@ export function normalizeSocketMessage(msg, selfUserId) {
       if (!nodeIds.length) return null;
       return { type: "reveal", boardUuid: msg.boardUuid, userId: String(msg.userId ?? ""), nodeIds };
     }
+    case "showBoard":
+      return {
+        type: "showBoard",
+        boardUuid: msg.boardUuid,
+        userId: String(msg.userId ?? ""),
+        focusNodeId: typeof msg.focusNodeId === "string" && msg.focusNodeId ? msg.focusNodeId : null
+      };
     default:
       return null;
   }
@@ -107,6 +114,12 @@ class BoardSocket extends EventTarget {
     if (!Array.isArray(nodeIds) || !nodeIds.length) return;
     this.#emit({ type: "reveal", boardUuid, nodeIds });
     this.dispatchEvent(new CustomEvent("localreveal", { detail: { boardUuid, nodeIds } }));
+  }
+
+  /** Mestre pede que todos os clientes conectados abram este quadro (e opcionalmente foquem um cartão público). */
+  emitShowBoard(boardUuid, focusNodeId = null) {
+    if (!game.user?.isGM || !boardUuid) return;
+    this.#emit({ type: "showBoard", boardUuid, focusNodeId: focusNodeId || null });
   }
 }
 

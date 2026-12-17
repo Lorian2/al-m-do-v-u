@@ -10,14 +10,21 @@ import {
 } from "./adapters/registry.mjs";
 import { BoardData } from "./data/board-model.mjs";
 import * as store from "./data/board-store.mjs";
+import { historyFor } from "./data/history.mjs";
+import * as recorded from "./data/recorded-ops.mjs";
 import { buildSampleBoardData, createSampleBoard } from "./data/starter-board.mjs";
 import { BoardApp } from "./apps/board-app.mjs";
 import { BoardSheet } from "./apps/board-sheet.mjs";
 import { LegendEditor } from "./apps/legend-editor.mjs";
 import { LinkEditor } from "./apps/link-editor.mjs";
 import { NodeEditor } from "./apps/node-editor.mjs";
+import {
+  pinDocumentToBoard, registerContextMenus, registerKeybindings,
+  registerShowBoardListener, toggleDefaultBoard
+} from "./integrations.mjs";
 import { registerQueries, requestCreatePersonalBoard, requestSuggestPolaroid } from "./net/queries.mjs";
 import { boardSocket } from "./net/socket.mjs";
+import { uploadBoardImage } from "./net/upload.mjs";
 import { exportBoardToPng, renderBoardToCanvas } from "./render/export-png.mjs";
 import * as sound from "./sound.mjs";
 import { BoardSceneLayer, projectBoardOnScene, promptProjectBoard } from "./scene/layer.mjs";
@@ -61,6 +68,8 @@ Hooks.once("init", () => {
   registerSettings({
     onShowProjectionsChange: visible => sceneOverlay.setVisible(visible)
   });
+  registerKeybindings();
+  registerContextMenus();
   registerQueries();
   registerAdapter("k4lt", k4ltAdapter);
 
@@ -74,8 +83,11 @@ Hooks.once("init", () => {
       LinkEditor,
       LegendEditor,
       store,
+      recorded,
+      historyFor,
       socket: boardSocket,
       sound,
+      uploadBoardImage,
       exportBoardToPng,
       renderBoardToCanvas,
       registerAdapter,
@@ -87,6 +99,8 @@ Hooks.once("init", () => {
       getSystemBoardDefaults,
       buildSampleBoardData,
       createSampleBoard,
+      pinDocumentToBoard,
+      toggleDefaultBoard,
       queries: { requestSuggestPolaroid, requestCreatePersonalBoard },
       scene: {
         overlay: sceneOverlay,
@@ -105,6 +119,7 @@ Hooks.once("init", () => {
 // Sincronização das projeções editáveis na cena e canal de socket
 Hooks.once("ready", () => {
   boardSocket.register();
+  registerShowBoardListener();
   Hooks.callAll(`${MODULE_ID}.ready`, game.modules.get(MODULE_ID)?.api);
 });
 

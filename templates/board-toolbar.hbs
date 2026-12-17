@@ -36,9 +36,23 @@
 
       <span class="adv-sep"></span>
 
+      <button type="button" class="adv-btn" data-action="undo" {{#unless canUndo}}disabled{{/unless}} data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.UndoTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.UndoTooltip'}}">
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+      <button type="button" class="adv-btn" data-action="redo" {{#unless canRedo}}disabled{{/unless}} data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.RedoTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.RedoTooltip'}}">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+
+      <span class="adv-sep"></span>
+
       <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
         <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
       </button>
+      {{#if canShowPlayers}}
+        <button type="button" class="adv-btn" data-action="showPlayers" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ShowPlayersTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ShowPlayersTooltip'}}">
+          <i class="fa-solid fa-users"></i>
+        </button>
+      {{/if}}
       {{#if canProjectScene}}
         <button type="button" class="adv-btn" data-action="projectScene" data-tooltip="{{localize 'ALEM_DO_VEU.Scene.ProjectCurrentTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Scene.ProjectCurrentTooltip'}}">
           <i class="fa-solid fa-display"></i>

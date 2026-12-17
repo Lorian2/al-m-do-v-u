@@ -26,6 +26,8 @@ import {
   MIN_PROJECTION_SIZE, normalizeProjection, worldTransformToCss
 } from "../scripts/scene/projection-math.mjs";
 import { normalizeSocketMessage } from "../scripts/net/socket.mjs";
+import { buildUploadFilename, isImageFile } from "../scripts/net/upload.mjs";
+import { BoardHistory } from "../scripts/data/history.mjs";
 import { stripHtml } from "../scripts/adapters/generic.mjs";
 import { k4ltAdapter } from "../scripts/adapters/k4lt.mjs";
 import {
@@ -300,6 +302,10 @@ test("socket: normalizeSocketMessage valida mensagens e ignora eco próprio", ()
     { type: "reveal", boardUuid: board, userId: "gm", nodeIds: ["n1"] }
   );
   assert.equal(normalizeSocketMessage({ type: "reveal", boardUuid: board, userId: "gm", nodeIds: [] }, "me"), null);
+  assert.deepEqual(
+    normalizeSocketMessage({ type: "showBoard", boardUuid: board, userId: "gm", focusNodeId: "n1" }, "me"),
+    { type: "showBoard", boardUuid: board, userId: "gm", focusNodeId: "n1" }
+  );
   assert.equal(normalizeSocketMessage({ type: "desconhecido", boardUuid: board, userId: "u2" }, "me"), null);
 });
 
@@ -449,4 +455,49 @@ test("starter-board: gera quadro de exemplo bilíngue com os 4 tipos de cartão 
     assert.ok(Object.keys(sample.backstage.nodes).length >= 1);
     assert.ok(Object.keys(sample.backstage.links).length >= 1);
   }
+});
+
+test("history: BoardHistory suporta undo, redo, limite max e limpa redo em nova ação", async () => {
+  const h = new BoardHistory({ max: 2 });
+  let value = 0;
+  h.push({ label: "a", undo: async () => { value -= 1; }, redo: async () => { value += 1; } });
+  value = 1;
+  h.push({ label: "b", undo: async () => { value -= 10; }, redo: async () => { value += 10; } });
+  value = 11;
+  h.push({ label: "c", undo: async () => { value -= 100; }, redo: async () => { value += 100; } });
+  value = 111;
+
+  // Limite max=2 descartou "a"
+  assert.equal(h.undoCount, 2);
+  assert.equal(h.canUndo, true);
+  assert.equal(h.canRedo, false);
+
+  await h.undo();
+  assert.equal(value, 11);
+  assert.equal(h.canRedo, true);
+
+  await h.redo();
+  assert.equal(value, 111);
+  assert.equal(h.canRedo, false);
+
+  // Nova ação limpa a pilha de redo
+  await h.undo();
+  assert.equal(h.canRedo, true);
+  h.push({ label: "d", undo: async () => {}, redo: async () => {} });
+  assert.equal(h.canRedo, false);
+});
+
+test("upload: isImageFile e buildUploadFilename geram nomes únicos e seguros", () => {
+  assert.equal(isImageFile({ name: "foto.PNG", type: "image/png" }), true);
+  assert.equal(isImageFile({ name: "doc.pdf", type: "application/pdf" }), false);
+  const name = buildUploadFilename({ name: "Pista Nº 1!.JPEG", type: "image/jpeg" }, {
+    now: Date.UTC(2026, 11, 17, 1, 2, 3),
+    suffix: "ab12"
+  });
+  assert.equal(name, "pista-no-1-20261217010203-ab12.jpg");
+  const pasted = buildUploadFilename({ name: "", type: "image/webp" }, {
+    now: Date.UTC(2026, 11, 17, 1, 2, 3),
+    suffix: "xy99"
+  });
+  assert.equal(pasted, "pista-20261217010203-xy99.webp");
 });

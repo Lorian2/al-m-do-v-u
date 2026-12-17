@@ -52,11 +52,20 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       el.querySelector('[data-card-action="ping"]')?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
       const playerPingRendered = el.querySelectorAll(".adv-ping-ring").length >= 1;
 
+      // Mostrar aos jogadores (v1.1.0): fecha janela, recebe evento showBoard do Mestre e reabre automaticamente
+      const publicBoardUuid = app.page.uuid;
+      const publicNodeId = Object.keys(app.page.system.nodes)[0];
+      await app.close();
+      const gmUser = game.users.find(u => u.isGM);
+      api.socket.receive({ type: "showBoard", boardUuid: publicBoardUuid, userId: gmUser.id, focusNodeId: publicNodeId });
+      await new Promise(r => setTimeout(r, 350));
+      const reopenedByShow = foundry.applications.instances.has(api.BoardApp.idFor(boards[0]));
+
       return {
         boardCount: boards.length,
         hasSuggestBtn, hasAddBtn, hasBackstageBtn, hasCreateBoardBtn,
         leakedSecret, visibleCards, suggestSubmitOk,
-        projCards, projLeaked, hiddenBySetting, playerPingRendered
+        projCards, projLeaked, hiddenBySetting, playerPingRendered, reopenedByShow
       };
     });
     conferir("jogador vê apenas o quadro público (sem bastidores)", pInfo.boardCount === 1 && pInfo.visibleCards === 1, pInfo);
@@ -65,6 +74,7 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     conferir("NodeEditor abre em modo sugestão para Observador", pInfo.suggestSubmitOk, pInfo);
     conferir("projeção na cena exibe só pista pública e respeita showSceneProjections", pInfo.projCards === 1 && !pInfo.projLeaked && pInfo.hiddenBySetting, pInfo);
     conferir("jogador Observador consegue disparar ping num cartão", pInfo.playerPingRendered, pInfo);
+    conferir("Mostrar aos jogadores reabre o quadro automaticamente no cliente", pInfo.reopenedByShow, pInfo);
     return;
   }
 
@@ -332,6 +342,25 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     const sampleBoard = await api.createSampleBoard({ scope: "group", theme: "kult" });
     const sampleBs = store.getBackstagePage(sampleBoard);
     const sampleKinds = new Set(Object.values(sampleBoard.system.nodes).map(n => n.kind));
+
+    // 12. Agilidade na mesa (v1.1.0): Keybinding, Undo/Redo com restauração de fios e Pregar no Além do Véu
+    const keybindingOk = game.keybindings.actions.has("alem-do-veu.toggleBoard");
+    const hist = api.historyFor(page.uuid);
+    const beforeDelCount = page.system.nodeCount;
+    const beforeDelLinks = page.system.linkCount;
+    await api.recorded.recordedDeleteNodes(page, [nQuest.id]);
+    const deletedViaRecorded = !(nQuest.id in page.system.nodes) && page.system.linkCount < beforeDelLinks;
+    await hist.undo();
+    const undoneRestored = (nQuest.id in page.system.nodes) && page.system.nodeCount === beforeDelCount && page.system.linkCount === beforeDelLinks;
+    await hist.redo();
+    const redoneDeleted = !(nQuest.id in page.system.nodes);
+
+    let pinContextOk = true;
+    if (actor) {
+      const pinned = await api.pinDocumentToBoard(actor, { board: page });
+      pinContextOk = !!pinned && (pinned.id in page.system.nodes) && page.system.nodes[pinned.id].uuid === actor.uuid;
+    }
+
     const phase6Ok = {
       pinClearOfActions,
       clickToLinkCreated,
@@ -340,7 +369,10 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       actorMetaRendered,
       k4ltItemDropOk,
       sampleBoardCreated: sampleKinds.size === 4 && sampleBoard.system.linkCount >= 4,
-      sampleBackstageIsolated: !!sampleBs && sampleBs.ownership.default === 0 && sampleBs.system.nodeCount >= 1
+      sampleBackstageIsolated: !!sampleBs && sampleBs.ownership.default === 0 && sampleBs.system.nodeCount >= 1,
+      keybindingOk,
+      undoRedoOk: deletedViaRecorded && undoneRestored && redoneDeleted,
+      pinContextOk
     };
 
     return {

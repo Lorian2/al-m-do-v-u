@@ -5,7 +5,8 @@
 import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS } from "../constants.mjs";
 import { getDocumentCardMeta } from "../adapters/registry.mjs";
 import { NOTE_COLORS, PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
-import { addNode, deleteNode, resolveNodeTarget, updateNode } from "../data/board-store.mjs";
+import { resolveNodeTarget } from "../data/board-store.mjs";
+import { recordedAddNode, recordedDeleteNodes, recordedUpdateNode } from "../data/recorded-ops.mjs";
 import { requestSuggestPolaroid } from "../net/queries.mjs";
 import { openLinkedDocument } from "../util.mjs";
 
@@ -222,7 +223,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onDelete() {
     if (!this.nodeId) return;
-    await deleteNode(this.page, this.nodeId);
+    await recordedDeleteNodes(this.page, [this.nodeId]);
     await this.close();
   }
 
@@ -247,9 +248,9 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       payload.hidden = Boolean(data.hidden);
     }
     if (this.nodeId) {
-      await updateNode(this.page, this.nodeId, payload);
+      await recordedUpdateNode(this.page, this.nodeId, payload);
     } else {
-      await addNode(this.page, { ...this.createPosition, ...payload });
+      await recordedAddNode(this.page, { ...this.createPosition, ...payload });
     }
   }
 }

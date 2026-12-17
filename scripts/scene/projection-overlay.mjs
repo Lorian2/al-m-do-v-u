@@ -11,16 +11,18 @@ import { buildCardFromDocument } from "../adapters/registry.mjs";
 import {
   centeredCardPos, centeredPolaroidPos, mergeBoardView, roundCoord, sortedLegendEntries
 } from "../data/board-ops.mjs";
+import { getBackstagePage } from "../data/board-store.mjs";
 import {
-  addLink, addNode, deleteLink, deleteNodes, getBackstagePage,
-  hideNode, moveNodes, revealNode
-} from "../data/board-store.mjs";
+  recordedAddLink, recordedAddNode, recordedDeleteLink, recordedDeleteNodes,
+  recordedHideNode, recordedMoveNodes, recordedRevealNode
+} from "../data/recorded-ops.mjs";
 import { BoardApp } from "../apps/board-app.mjs";
 import { LinkEditor } from "../apps/link-editor.mjs";
 import { NodeEditor } from "../apps/node-editor.mjs";
 import { BoardInteraction } from "../render/interaction.mjs";
 import { BoardRenderer } from "../render/renderer.mjs";
 import { bindBoardPresence } from "../net/socket.mjs";
+import { extractImageFiles, uploadBoardImage } from "../net/upload.mjs";
 import { legendLabel, openLinkedDocument } from "../util.mjs";
 import {
   computeFrameBoardView, MIN_PROJECTION_SIZE, worldTransformToCss
@@ -223,31 +225,31 @@ class ProjectionOverlay {
 
     // Eventos do renderizador -> gravação no documento do quadro (idêntico ao BoardApp!)
     renderer.addEventListener("nodesmove", async e => {
-      await moveNodes(frame.page, e.detail.positions);
+      await recordedMoveNodes(frame.page, e.detail.positions, e.detail.prevPositions);
     });
     renderer.addEventListener("nodeedit", e => {
       NodeEditor.open(frame.page, { nodeId: e.detail.id });
     });
     renderer.addEventListener("nodesdelete", async e => {
-      await deleteNodes(frame.page, e.detail.ids);
+      await recordedDeleteNodes(frame.page, e.detail.ids);
     });
     renderer.addEventListener("nodereveal", async e => {
-      await revealNode(frame.page, e.detail.id);
+      await recordedRevealNode(frame.page, e.detail.id);
     });
     renderer.addEventListener("nodehide", async e => {
-      await hideNode(frame.page, e.detail.id);
+      await recordedHideNode(frame.page, e.detail.id);
     });
     renderer.addEventListener("nodeopen", async e => {
       await openLinkedDocument(e.detail.uuid);
     });
     renderer.addEventListener("linkcreate", async e => {
-      await addLink(frame.page, { from: e.detail.from, to: e.detail.to, type: currentLinkType() });
+      await recordedAddLink(frame.page, { from: e.detail.from, to: e.detail.to, type: currentLinkType() });
     });
     renderer.addEventListener("linkedit", e => {
       LinkEditor.open(frame.page, e.detail.id);
     });
     renderer.addEventListener("linkdelete", async e => {
-      await deleteLink(frame.page, e.detail.id);
+      await recordedDeleteLink(frame.page, e.detail.id);
     });
     renderer.addEventListener("dropdocument", async e => {
       await this.#onDrop(frame, e.detail.event, e.detail.world);
@@ -495,6 +497,25 @@ class ProjectionOverlay {
   }
 
   async #onDrop(frame, event, world) {
+    const files = extractImageFiles(event.dataTransfer);
+    if (files.length) {
+      let offset = 0;
+      for (const file of files) {
+        const path = await uploadBoardImage(file);
+        if (!path) continue;
+        const card = { kind: "polaroid", img: path, caption: "", uuid: null };
+        const pos = centeredCardPos(world.x + offset, world.y + offset, "polaroid");
+        offset += 26;
+        if (!frame.page.isOwner) {
+          NodeEditor.open(frame.page, { kind: "polaroid", position: pos, suggest: true, initial: card });
+          return;
+        }
+        const created = await recordedAddNode(frame.page, { ...pos, ...card });
+        if (created) frame.renderer.select("node", created.id);
+      }
+      return;
+    }
+
     const dragData = foundry.applications.ux.TextEditor.implementation.getDragEventData(event);
     let doc = null;
     if (dragData?.uuid) doc = await fromUuid(dragData.uuid).catch(() => null);
@@ -518,7 +539,7 @@ class ProjectionOverlay {
       NodeEditor.open(frame.page, { kind, position: pos, suggest: true, initial: card });
       return;
     }
-    const created = await addNode(frame.page, { ...pos, ...card });
+    const created = await recordedAddNode(frame.page, { ...pos, ...card });
     if (created) frame.renderer.select("node", created.id);
   }
 
