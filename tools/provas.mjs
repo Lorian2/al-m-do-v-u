@@ -291,7 +291,21 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       batchDeleted
     };
 
-    // 11. Fase 6: API de adaptadores, adaptador k4lt e quadro de exemplo pronto
+    // 11. Fase 6 + UX de fios (v1.0.1): alfinete livre dos ícones + clique-para-ligar + adaptadores + exemplo
+    const firstCardEl = el.querySelector(`.adv-node[data-node-id="${p1.id}"]`);
+    const pinRect = firstCardEl?.querySelector(".adv-pin")?.getBoundingClientRect();
+    const actRect = firstCardEl?.querySelector(".adv-card-actions")?.getBoundingClientRect();
+    const pinClearOfActions = !!pinRect && !!actRect && (actRect.bottom <= pinRect.top + 2);
+
+    // Testa clique-para-ligar pelo botão "Ligar fio" no cartão (p1 -> nQuest)
+    const linksBeforeClickLink = page.system.linkCount;
+    const linkBtn = firstCardEl?.querySelector('[data-card-action="link"]');
+    const targetCardEl = el.querySelector(`.adv-node[data-node-id="${nQuest.id}"]`);
+    linkBtn?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+    targetCardEl?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0 }));
+    await new Promise(r => setTimeout(r, 200));
+    const clickToLinkCreated = page.system.linkCount === linksBeforeClickLink + 1;
+
     const activeAdapter = api.getAdapter();
     const expectedAdapterId = game.system.id === "k4lt" ? "k4lt" : "generic";
     let actorMetaRendered = true;
@@ -319,6 +333,8 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
     const sampleBs = store.getBackstagePage(sampleBoard);
     const sampleKinds = new Set(Object.values(sampleBoard.system.nodes).map(n => n.kind));
     const phase6Ok = {
+      pinClearOfActions,
+      clickToLinkCreated,
       adapterActive: activeAdapter?.id === expectedAdapterId,
       k4ltRegistered: api.listAdapters().includes("k4lt"),
       actorMetaRendered,

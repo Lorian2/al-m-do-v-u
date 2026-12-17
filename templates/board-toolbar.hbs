@@ -29,6 +29,13 @@
 
       <span class="adv-sep"></span>
 
+      <button type="button" class="adv-btn adv-btn-link-mode {{#if linkMode}}active{{/if}}" data-action="toggleLinkMode" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.LinkModeTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.LinkModeTooltip'}}">
+        <i class="fa-solid fa-diagram-project"></i>
+        <span>{{localize "ALEM_DO_VEU.Toolbar.LinkMode"}}</span>
+      </button>
+
+      <span class="adv-sep"></span>
+
       <button type="button" class="adv-btn" data-action="toggleTheme" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.ToggleTheme'}}">
         <i class="fa-solid {{#if isKult}}fa-eye{{else}}fa-thumbtack{{/if}}"></i>
       </button>

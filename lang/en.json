@@ -47,8 +47,8 @@
       "Edit": "Customize legend"
     },
     "Hints": {
-      "PinDrag": "Drag onto another card to connect a string",
-      "BoardUsage": "Drag pins for strings · Shift+Drag to multi-select · Alt+Click to ping"
+      "PinDrag": "Click or drag the pushpin onto another card to connect a string",
+      "BoardUsage": "Connect strings via pushpins or String mode · Shift+Drag to multi-select · Alt+Click to ping"
     },
     "CardKind": {
       "polaroid": "Polaroid",
@@ -67,6 +67,9 @@
       "AddNoteTooltip": "Add a sticky note",
       "AddClippingTooltip": "Add a newspaper / document clipping",
       "AddQuestionTooltip": "Add a central question / hypothesis",
+      "LinkMode": "String",
+      "LinkModeTooltip": "String Mode: click a card then click another to connect them (Esc cancels)",
+      "LinkCardTooltip": "Connect a string from this card (then click target card)",
       "SearchPlaceholder": "Search clues...",
       "FocusTooltip": "Focus on selected card and its direct connections",
       "ExportPngTooltip": "Export public board to PNG",

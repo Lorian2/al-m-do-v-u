@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] - 2026-12-17
+
+### Correção e melhoria na ligação de fios
+- **Corrigida sobreposição no alfinete:** a barra de ações rápidas dos cartões agora flutua acima da borda superior do cartão (`bottom: 100%`), deixando o alfinete sempre livre, visível e com área de clique ampliada.
+- **Ligar fios sem esforço (3 formas):** além de arrastar o alfinete, agora é possível **clicar no alfinete** (ou no novo botão **Ligar fio** do cartão) e clicar no cartão de destino, ou ativar o **Modo Fio** na barra superior para ligar vários cartões em sequência (`Esc` ou botão direito cancela).
+
 ## [1.0.0] - 2026-12-16
 
 ### Fase 6 — Extensões, Adaptador KULT (`k4lt`) e Quadro de Exemplo

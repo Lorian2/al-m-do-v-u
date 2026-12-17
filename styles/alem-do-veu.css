@@ -92,7 +92,8 @@
     color: #9e9387;
   }
 
-  .alem-do-veu .adv-btn-focus.active {
+  .alem-do-veu .adv-btn-focus.active,
+  .alem-do-veu .adv-btn-link-mode.active {
     border-color: #e6b85c;
     background: rgba(212, 155, 42, 0.32);
     color: #ffe7ad;
@@ -510,51 +511,81 @@
     word-break: break-word;
   }
 
-  /* Alfinete no topo da polaroid (centro em x=90, y=12) */
+  /* Alfinete no topo do cartão (com área de clique ampliada e acima das demais camadas do cartão) */
   .adv-node .adv-pin {
     position: absolute;
     left: 90px;
     top: 12px;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.68) 0%, var(--adv-pin, #b3121b) 38%, #2a0608 100%);
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.72) 0%, var(--adv-pin, #b3121b) 38%, #2a0608 100%);
     box-shadow:
       0 2px 3px rgba(0, 0, 0, 0.65),
       0 4px 6px rgba(0, 0, 0, 0.35);
-    z-index: 25;
+    z-index: 32;
     transition: transform 100ms ease, box-shadow 100ms ease;
+  }
+
+  .adv-stage.adv-editable .adv-node .adv-pin::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+    border-radius: 50%;
   }
 
   .adv-stage.adv-editable .adv-node .adv-pin {
     cursor: crosshair;
   }
 
+  .adv-stage.adv-editable .adv-node:hover .adv-pin {
+    box-shadow:
+      0 0 0 2px rgba(255, 232, 180, 0.48),
+      0 2px 4px rgba(0, 0, 0, 0.65);
+  }
+
   .adv-stage.adv-editable .adv-node .adv-pin:hover {
     transform: translate(-50%, -50%) scale(1.28);
     box-shadow:
-      0 0 0 3px rgba(255, 232, 180, 0.65),
+      0 0 0 3px rgba(255, 232, 180, 0.78),
       0 3px 6px rgba(0, 0, 0, 0.7);
   }
 
-  /* Ações rápidas no canto superior direito do cartão */
+  .adv-node.adv-link-source {
+    z-index: 48;
+    outline: 3px solid #f5cf6e;
+    outline-offset: 3px;
+    box-shadow: 0 0 24px rgba(245, 207, 110, 0.65);
+  }
+
+  .adv-stage.adv-link-mode .adv-node {
+    cursor: crosshair !important;
+  }
+
+  /* Ações rápidas flutuando acima da borda superior (nunca cobrem o alfinete!) */
   .adv-card-actions {
     position: absolute;
-    top: 4px;
-    right: 4px;
+    bottom: 100%;
+    right: 0;
+    padding-bottom: 6px;
     display: flex;
     gap: 3px;
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms ease;
-    z-index: 28;
+    z-index: 35;
   }
 
   .adv-node:hover .adv-card-actions,
   .adv-node.adv-selected .adv-card-actions {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  .adv-stage.adv-linking .adv-card-actions {
+    opacity: 0 !important;
+    pointer-events: none !important;
   }
 
   .adv-card-btn {
@@ -582,6 +613,7 @@
     display: none;
   }
 
+  .adv-stage:not(.adv-editable) .adv-card-btn-link,
   .adv-stage:not(.adv-editable) .adv-card-btn-edit,
   .adv-stage:not(.adv-editable) .adv-card-btn-delete {
     display: none;

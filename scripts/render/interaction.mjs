@@ -2,7 +2,8 @@
  * Interações sobre um BoardRenderer:
  * - arrastar um ou vários cartões selecionados (com atualização dos fios em tempo real)
  * - seleção múltipla com Shift+Clique ou Shift+Arrastar no fundo (caixa marquee)
- * - puxar fios de alfinete a alfinete
+ * - ligar fios de 3 formas: arrastar o alfinete, clicar no alfinete / botão "Ligar fio" e depois
+ *   clicar no destino, ou ativar o Modo Fio na barra
  * - ping com Alt+Clique ou botão do cartão
  * - editar e excluir cartões/fios (botões, clique duplo, botão direito, Delete)
  * - soltar documentos da barra lateral (drop)
@@ -17,6 +18,9 @@ export class BoardInteraction {
   constructor(renderer, { getActiveLinkStyle = () => ({ color: "#b3121b", dash: "solid" }) } = {}) {
     this.renderer = renderer;
     this.getActiveLinkStyle = getActiveLinkStyle;
+    this.linkMode = false;
+    this._pendingLink = null;
+    this._hoverTargetEl = null;
     this._abort = new AbortController();
     this.#bind();
   }
@@ -40,6 +44,53 @@ export class BoardInteraction {
     return screenToWorld(this.renderer.view, (clientX - rect.left) / scale.x, (clientY - rect.top) / scale.y);
   }
 
+  #clearHoverTarget() {
+    if (this._hoverTargetEl) {
+      this._hoverTargetEl.classList.remove("adv-drop-target");
+      this._hoverTargetEl = null;
+    }
+  }
+
+  #setHoverTarget(el) {
+    if (el === this._hoverTargetEl) return;
+    this.#clearHoverTarget();
+    if (el) {
+      this._hoverTargetEl = el;
+      this._hoverTargetEl.classList.add("adv-drop-target");
+    }
+  }
+
+  /** Inicia o modo clique-para-ligar a partir de um cartão (o fio elástico acompanha o mouse). */
+  startLinkFrom(fromId, cursorWorld = null) {
+    if (!this.renderer.editable || !fromId) return;
+    const style = this.getActiveLinkStyle();
+    this._pendingLink = { fromId, style };
+    this.stage.classList.add("adv-linking");
+    this.renderer.setLinkSource(fromId);
+    this.renderer.selectNode(fromId);
+    if (cursorWorld) this.renderer.setPreviewLink(fromId, cursorWorld, style);
+  }
+
+  /** Cancela qualquer ligação pendente em andamento. */
+  cancelPendingLink() {
+    if (!this._pendingLink) return;
+    this._pendingLink = null;
+    this.stage.classList.remove("adv-linking");
+    this.renderer.setLinkSource(null);
+    this.renderer.clearPreviewLink();
+    this.#clearHoverTarget();
+  }
+
+  /** Liga ou desliga o Modo Fio contínuo (clicar em cartão A → clicar em cartão B). */
+  setLinkMode(active) {
+    const next = Boolean(active) && this.renderer.editable;
+    if (next === this.linkMode) return;
+    this.linkMode = next;
+    this.renderer.setLinkMode(next);
+    if (!next) this.cancelPendingLink();
+    this.#emit("linkmodechange", { active: next });
+  }
+
   #bind() {
     const signal = this._abort.signal;
     const stage = this.stage;
@@ -47,14 +98,6 @@ export class BoardInteraction {
     let groupDrag = null;
     let pinDrag = null;
     let marqueeDrag = null;
-    let hoverTargetEl = null;
-
-    const clearHoverTarget = () => {
-      if (hoverTargetEl) {
-        hoverTargetEl.classList.remove("adv-drop-target");
-        hoverTargetEl = null;
-      }
-    };
 
     /* ---------- Pointer Down ---------- */
     stage.addEventListener("pointerdown", event => {
@@ -70,7 +113,21 @@ export class BoardInteraction {
         return;
       }
 
-      // Botões de ação rápida no canto do cartão
+      // Se já estamos escolhendo o destino de um fio (clique-para-ligar)
+      if (this._pendingLink) {
+        const pending = this._pendingLink;
+        const card = event.target.closest?.(".adv-node");
+        const toId = card?.dataset.nodeId;
+        event.preventDefault();
+        event.stopPropagation();
+        this.cancelPendingLink();
+        if (toId && toId !== pending.fromId) {
+          this.#emit("linkcreate", { from: pending.fromId, to: toId });
+        }
+        return;
+      }
+
+      // Botões de ação rápida acima do cartão
       const cardBtn = event.target.closest?.("[data-card-action]");
       if (cardBtn) {
         event.stopPropagation();
@@ -78,7 +135,10 @@ export class BoardInteraction {
         const id = card?.dataset.nodeId;
         if (!id) return;
         const action = cardBtn.dataset.cardAction;
-        if (action === "ping") {
+        if (action === "link" && this.renderer.editable) {
+          event.preventDefault();
+          this.startLinkFrom(id, this.#clientToWorld(event.clientX, event.clientY));
+        } else if (action === "ping") {
           const pos = this.renderer.getNodePosition(id);
           const m = cardMetricsOf(card.dataset.kind);
           this.#emit("boardping", { x: (pos?.x ?? 0) + m.width / 2, y: (pos?.y ?? 0) + m.height / 2, nodeId: id });
@@ -90,7 +150,18 @@ export class BoardInteraction {
         return;
       }
 
-      // Puxar fio a partir do alfinete
+      // Modo Fio contínuo: clicar num cartão escolhe a origem do fio
+      if (this.linkMode && this.renderer.editable) {
+        const card = event.target.closest?.(".adv-node");
+        if (card) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.startLinkFrom(card.dataset.nodeId, this.#clientToWorld(event.clientX, event.clientY));
+          return;
+        }
+      }
+
+      // Puxar fio a partir do alfinete (arrastar OU apenas clicar e escolher o destino)
       const pin = event.target.closest?.(".adv-pin");
       if (pin && this.renderer.editable) {
         const card = pin.closest(".adv-node");
@@ -99,7 +170,15 @@ export class BoardInteraction {
         event.preventDefault();
         event.stopPropagation();
         this.renderer.selectNode(fromId);
-        pinDrag = { pointerId: event.pointerId, fromId, style: this.getActiveLinkStyle() };
+        this.renderer.setLinkSource(fromId);
+        pinDrag = {
+          pointerId: event.pointerId,
+          fromId,
+          sx: event.clientX,
+          sy: event.clientY,
+          moved: false,
+          style: this.getActiveLinkStyle()
+        };
         stage.setPointerCapture(event.pointerId);
         stage.classList.add("adv-linking");
         this.renderer.setPreviewLink(fromId, this.#clientToWorld(event.clientX, event.clientY), pinDrag.style);
@@ -169,6 +248,12 @@ export class BoardInteraction {
       const cursorWorld = this.#clientToWorld(event.clientX, event.clientY);
       this.#emit("cursormove", { x: cursorWorld.x, y: cursorWorld.y });
 
+      if (this._pendingLink) {
+        this.renderer.setPreviewLink(this._pendingLink.fromId, cursorWorld, this.getActiveLinkStyle());
+        this.#setHoverTarget(this.#findCardAt(event.clientX, event.clientY, this._pendingLink.fromId));
+        return;
+      }
+
       if (groupDrag && event.pointerId === groupDrag.pointerId) {
         const dx = event.clientX - groupDrag.sx;
         const dy = event.clientY - groupDrag.sy;
@@ -201,15 +286,11 @@ export class BoardInteraction {
       }
 
       if (pinDrag && event.pointerId === pinDrag.pointerId) {
-        this.renderer.setPreviewLink(pinDrag.fromId, cursorWorld, pinDrag.style);
-        const under = this.#findCardAt(event.clientX, event.clientY, pinDrag.fromId);
-        if (under !== hoverTargetEl) {
-          clearHoverTarget();
-          if (under) {
-            hoverTargetEl = under;
-            hoverTargetEl.classList.add("adv-drop-target");
-          }
+        if (!pinDrag.moved && Math.hypot(event.clientX - pinDrag.sx, event.clientY - pinDrag.sy) >= 6) {
+          pinDrag.moved = true;
         }
+        this.renderer.setPreviewLink(pinDrag.fromId, cursorWorld, pinDrag.style);
+        this.#setHoverTarget(this.#findCardAt(event.clientX, event.clientY, pinDrag.fromId));
       }
     }, { signal });
 
@@ -249,17 +330,28 @@ export class BoardInteraction {
       if (pinDrag && event.pointerId === pinDrag.pointerId) {
         const drag = pinDrag;
         pinDrag = null;
-        stage.classList.remove("adv-linking");
-        this.renderer.clearPreviewLink();
-        clearHoverTarget();
         if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
         if (!cancelled) {
           const target = this.#findCardAt(event.clientX, event.clientY, drag.fromId);
           const toId = target?.dataset.nodeId;
           if (toId && toId !== drag.fromId) {
+            stage.classList.remove("adv-linking");
+            this.renderer.setLinkSource(null);
+            this.renderer.clearPreviewLink();
+            this.#clearHoverTarget();
             this.#emit("linkcreate", { from: drag.fromId, to: toId });
+            return;
+          }
+          // Clique simples no alfinete (sem arrastar): mantém fio elástico aberto até clicar no destino!
+          if (!drag.moved) {
+            this.startLinkFrom(drag.fromId, this.#clientToWorld(event.clientX, event.clientY));
+            return;
           }
         }
+        stage.classList.remove("adv-linking");
+        this.renderer.setLinkSource(null);
+        this.renderer.clearPreviewLink();
+        this.#clearHoverTarget();
       }
     };
     stage.addEventListener("pointerup", e => finishPointer(e, false), { signal });
@@ -267,6 +359,7 @@ export class BoardInteraction {
 
     /* ---------- Clique duplo e botão direito ---------- */
     stage.addEventListener("dblclick", event => {
+      if (this._pendingLink || this.linkMode) return;
       if (event.target.closest?.("[data-card-action]")) return;
       const card = event.target.closest?.(".adv-node");
       if (card) {
@@ -282,6 +375,12 @@ export class BoardInteraction {
     }, { signal });
 
     stage.addEventListener("contextmenu", event => {
+      if (this._pendingLink || this.linkMode) {
+        event.preventDefault();
+        this.cancelPendingLink();
+        if (this.linkMode) this.setLinkMode(false);
+        return;
+      }
       if (!this.renderer.editable) return;
       const card = event.target.closest?.(".adv-node");
       if (card) {
@@ -323,6 +422,8 @@ export class BoardInteraction {
       const tag = event.target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
       if (event.key === "Escape") {
+        if (this._pendingLink) { this.cancelPendingLink(); return; }
+        if (this.linkMode) { this.setLinkMode(false); return; }
         this.renderer.clearSelection();
         return;
       }
@@ -346,6 +447,7 @@ export class BoardInteraction {
   }
 
   destroy() {
+    this.cancelPendingLink();
     this._abort.abort();
   }
 }

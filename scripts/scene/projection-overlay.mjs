@@ -182,6 +182,7 @@ class ProjectionOverlay {
       canHide,
       allowDrop: true,
       labels: {
+        link: game.i18n.localize("ALEM_DO_VEU.Toolbar.LinkCardTooltip"),
         edit: game.i18n.localize("ALEM_DO_VEU.Common.Edit"),
         open: game.i18n.localize("ALEM_DO_VEU.NodeEditor.OpenDocument"),
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),

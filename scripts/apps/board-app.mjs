@@ -44,6 +44,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       revealAll: BoardApp.#onRevealAll,
       projectScene: BoardApp.#onProjectScene,
       toggleTheme: BoardApp.#onToggleTheme,
+      toggleLinkMode: BoardApp.#onToggleLinkMode,
       toggleFocus: BoardApp.#onToggleFocus,
       exportPng: BoardApp.#onExportPng,
       editSelected: BoardApp.#onEditSelected,
@@ -97,6 +98,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     this.showBackstage = true;
     this.searchQuery = "";
     this.focusMode = false;
+    this.linkMode = false;
     this._hooks = [];
     this._presenceAbort = null;
     this._saveTimer = null;
@@ -162,6 +164,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       multiSelectionCount: sel.ids.length > 1 ? sel.ids.length : 0,
       searchQuery: this.searchQuery,
       focusMode: this.focusMode,
+      linkMode: this.linkMode,
       zoomLabel: this.#zoomLabel(),
       legendItems: sortedLegendEntries(system.legend).map(([key, entry]) => ({
         key,
@@ -243,6 +246,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canHide: this.canUseBackstage,
       allowDrop: true,
       labels: {
+        link: game.i18n.localize("ALEM_DO_VEU.Toolbar.LinkCardTooltip"),
         edit: game.i18n.localize("ALEM_DO_VEU.Common.Edit"),
         open: game.i18n.localize("ALEM_DO_VEU.NodeEditor.OpenDocument"),
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
@@ -283,6 +287,10 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const r = this.renderer;
     r.addEventListener("viewchange", () => this.#onViewChange());
     r.addEventListener("selectionchange", () => this.render({ parts: ["toolbar"] }));
+    r.addEventListener("linkmodechange", e => {
+      this.linkMode = !!e.detail.active;
+      this.render({ parts: ["toolbar"] });
+    });
     r.addEventListener("nodesmove", async e => {
       await moveNodes(this.page, e.detail.positions);
     });
@@ -551,6 +559,11 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #onProjectScene() {
     if (!game.user.isGM || !canvas?.scene) return;
     await promptProjectBoard(canvas.scene, this.page);
+  }
+
+  static #onToggleLinkMode() {
+    if (!this.page.isOwner || !this.interaction) return;
+    this.interaction.setLinkMode(!this.interaction.linkMode);
   }
 
   static #onToggleFocus() {

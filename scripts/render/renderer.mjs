@@ -20,6 +20,7 @@ export class BoardRenderer extends EventTarget {
     this.canHide = canHide;
     this.allowDrop = allowDrop || editable;
     this.labels = {
+      link: labels.link ?? "Ligar fio",
       edit: labels.edit ?? "Editar",
       open: labels.open ?? "Abrir documento",
       remove: labels.remove ?? "Excluir",
@@ -27,7 +28,7 @@ export class BoardRenderer extends EventTarget {
       hide: labels.hide ?? "Ocultar",
       ping: labels.ping ?? "Apontar (ping)",
       hiddenBadge: labels.hiddenBadge ?? "Oculto",
-      pinHint: labels.pinHint ?? "Arraste até outro cartão para ligar um fio"
+      pinHint: labels.pinHint ?? "Clique ou arraste até outro cartão para ligar um fio"
     };
     this.view = { x: 0, y: 0, zoom: 1 };
     this.data = null;
@@ -371,6 +372,18 @@ export class BoardRenderer extends EventTarget {
     this.previewPath.removeAttribute("d");
   }
 
+  /** Destaca visualmente o cartão de origem enquanto o usuário escolhe o destino do fio. */
+  setLinkSource(nodeId = null) {
+    for (const [id, el] of this.nodeEls) {
+      el.classList.toggle("adv-link-source", id === nodeId);
+    }
+  }
+
+  /** Alterna a classe visual do Modo Fio no palco. */
+  setLinkMode(active) {
+    this.stage.classList.toggle("adv-link-mode", !!active);
+  }
+
   /* ---------------------------------------- */
   /*  Conteúdo                                 */
   /* ---------------------------------------- */
@@ -426,6 +439,7 @@ export class BoardRenderer extends EventTarget {
     const actions = d.createElement("div");
     actions.className = "adv-card-actions";
     actions.append(
+      this.#makeCardBtn("link", "fa-solid fa-diagram-project", this.labels.link),
       this.#makeCardBtn("ping", "fa-solid fa-bullseye", this.labels.ping),
       this.#makeCardBtn("reveal", "fa-solid fa-eye", this.labels.reveal),
       this.#makeCardBtn("hide", "fa-solid fa-eye-slash", this.labels.hide),

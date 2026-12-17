@@ -47,8 +47,8 @@
       "Edit": "Personalizar legenda"
     },
     "Hints": {
-      "PinDrag": "Arraste até outro cartão para ligar um fio",
-      "BoardUsage": "Arraste alfinetes para fios · Shift+Arraste seleciona vários · Alt+Clique aponta"
+      "PinDrag": "Clique ou arraste o alfinete até outro cartão para ligar um fio",
+      "BoardUsage": "Ligue fios pelo alfinete ou botão Fio · Shift+Arraste seleciona vários · Alt+Clique aponta"
     },
     "CardKind": {
       "polaroid": "Polaroid",
@@ -67,6 +67,9 @@
       "AddNoteTooltip": "Adicionar um post-it",
       "AddClippingTooltip": "Adicionar um recorte de jornal / documento",
       "AddQuestionTooltip": "Adicionar uma pergunta / hipótese central",
+      "LinkMode": "Fio",
+      "LinkModeTooltip": "Modo Fio: clique em um cartão e depois em outro para ligá-los (Esc cancela)",
+      "LinkCardTooltip": "Ligar fio a partir deste cartão (depois clique no destino)",
       "SearchPlaceholder": "Buscar pistas...",
       "FocusTooltip": "Focar no cartão selecionado e nas ligações diretas dele",
       "ExportPngTooltip": "Exportar o quadro público em PNG",
