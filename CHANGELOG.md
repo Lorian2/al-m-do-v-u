@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0] - 2026-12-17
+
+### Clima Policial / KULT e Organização em Campanhas Longas
+- **Carimbos visuais nos cartões (*Stamps*):** aplique carimbos estilo arquivo policial sobre qualquer cartão — presets prontos (**SUSPEITO**, **MORTO**, **DESAPARECIDO**, **DESCARTADO**, **PERIGO**, **OCULTO**) ou texto livre personalizado no `NodeEditor`. Também aparecem na exportação PNG e entram na busca.
+- **Zonas / Áreas de agrupamento no fundo:** crie molduras nomeadas com etiqueta estilo fita crepe atrás dos cartões (ex.: *"Cena do Crime"*, *"Suspeitos"*, *"O Culto"*). Se houver cartões selecionados ao clicar em **Zona**, ela já envolve a seleção automaticamente; arraste pela etiqueta, redimensione pelo canto, trave, edite ou desfaça com `Ctrl+Z`. Também exportadas no PNG.
+- **Travar cartões no lugar (`locked`):** botão rápido de cadeado acima do cartão (ou no `NodeEditor`) impede arrastar ou apagar cartões-âncora por acidente, mantendo livre a ligação de fios.
+- **Renomear e excluir quadros direto na barra:** botões rápidos ao lado do seletor de quadros para renomear ou apagar o quadro atual (incluindo seus bastidores) sem precisar abrir o Diário.
+
 ## [1.1.0] - 2026-12-17
 
 ### Agilidade na Mesa

@@ -14,7 +14,8 @@ import {
 import { getBackstagePage } from "../data/board-store.mjs";
 import {
   recordedAddLink, recordedAddNode, recordedDeleteLink, recordedDeleteNodes,
-  recordedHideNode, recordedMoveNodes, recordedRevealNode
+  recordedDeleteZone, recordedHideNode, recordedMoveNodes, recordedRevealNode,
+  recordedToggleLock, recordedUpdateZone
 } from "../data/recorded-ops.mjs";
 import { BoardApp } from "../apps/board-app.mjs";
 import { LinkEditor } from "../apps/link-editor.mjs";
@@ -185,6 +186,7 @@ class ProjectionOverlay {
       allowDrop: true,
       labels: {
         link: game.i18n.localize("ALEM_DO_VEU.Toolbar.LinkCardTooltip"),
+        lock: game.i18n.localize("ALEM_DO_VEU.NodeEditor.LockToggle"),
         edit: game.i18n.localize("ALEM_DO_VEU.Common.Edit"),
         open: game.i18n.localize("ALEM_DO_VEU.NodeEditor.OpenDocument"),
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
@@ -192,6 +194,8 @@ class ProjectionOverlay {
         hide: game.i18n.localize("ALEM_DO_VEU.Backstage.Hide"),
         ping: game.i18n.localize("ALEM_DO_VEU.Presence.PingCard"),
         hiddenBadge: game.i18n.localize("ALEM_DO_VEU.Backstage.HiddenBadge"),
+        lockedBadge: game.i18n.localize("ALEM_DO_VEU.NodeEditor.LockedLabel"),
+        zoneUntitled: game.i18n.localize("ALEM_DO_VEU.Zone.Untitled"),
         pinHint: game.i18n.localize("ALEM_DO_VEU.Hints.PinDrag")
       }
     });
@@ -230,6 +234,9 @@ class ProjectionOverlay {
     renderer.addEventListener("nodeedit", e => {
       NodeEditor.open(frame.page, { nodeId: e.detail.id });
     });
+    renderer.addEventListener("nodelocktoggle", async e => {
+      await recordedToggleLock(frame.page, e.detail.id);
+    });
     renderer.addEventListener("nodesdelete", async e => {
       await recordedDeleteNodes(frame.page, e.detail.ids);
     });
@@ -250,6 +257,16 @@ class ProjectionOverlay {
     });
     renderer.addEventListener("linkdelete", async e => {
       await recordedDeleteLink(frame.page, e.detail.id);
+    });
+    renderer.addEventListener("zoneupdate", async e => {
+      await recordedUpdateZone(frame.page, e.detail.id, e.detail.patch, e.detail.prev);
+    });
+    renderer.addEventListener("zonelocktoggle", async e => {
+      const z = frame.page.system.zones?.[e.detail.id];
+      if (z) await recordedUpdateZone(frame.page, e.detail.id, { locked: !z.locked }, { locked: Boolean(z.locked) });
+    });
+    renderer.addEventListener("zonedelete", async e => {
+      await recordedDeleteZone(frame.page, e.detail.id);
     });
     renderer.addEventListener("dropdocument", async e => {
       await this.#onDrop(frame, e.detail.event, e.detail.world);

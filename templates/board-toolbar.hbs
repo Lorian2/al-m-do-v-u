@@ -10,6 +10,14 @@
         <i class="fa-solid fa-plus"></i>
       </button>
     {{/if}}
+    {{#if canEdit}}
+      <button type="button" class="adv-btn" data-action="renameBoard" data-tooltip="{{localize 'ALEM_DO_VEU.BoardManage.RenameTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.BoardManage.RenameTooltip'}}">
+        <i class="fa-solid fa-pen-to-square"></i>
+      </button>
+      <button type="button" class="adv-btn adv-btn-danger" data-action="deleteBoard" data-tooltip="{{localize 'ALEM_DO_VEU.BoardManage.DeleteTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.BoardManage.DeleteTooltip'}}">
+        <i class="fa-solid fa-trash-can"></i>
+      </button>
+    {{/if}}
 
     <span class="adv-sep"></span>
 
@@ -25,6 +33,9 @@
       </button>
       <button type="button" class="adv-btn" data-action="addCard" data-kind="question" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddQuestionTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.AddQuestionTooltip'}}">
         <i class="fa-solid fa-circle-question"></i>
+      </button>
+      <button type="button" class="adv-btn" data-action="addZone" data-tooltip="{{localize 'ALEM_DO_VEU.Toolbar.AddZoneTooltip'}}" aria-label="{{localize 'ALEM_DO_VEU.Toolbar.AddZoneTooltip'}}">
+        <i class="fa-solid fa-object-group"></i>
       </button>
 
       <span class="adv-sep"></span>

@@ -57,6 +57,16 @@
     </div>
   </div>
 
+  <div class="form-group adv-form-stacked">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.Stamp"}}</label>
+    <div class="adv-stamp-chips">
+      {{#each stampPresets}}
+        <button type="button" class="adv-stamp-chip {{#if active}}active{{/if}}" data-action="pickStamp" data-stamp="{{key}}" style="--chip-color: {{color}}">{{label}}</button>
+      {{/each}}
+    </div>
+    <input type="text" name="stamp" value="{{stamp}}" maxlength="32" placeholder="{{localize 'ALEM_DO_VEU.NodeEditor.StampPlaceholder'}}">
+  </div>
+
   <div class="form-group">
     <label>{{localize "ALEM_DO_VEU.NodeEditor.Rotation"}}</label>
     <div class="form-fields adv-range-row">
@@ -64,6 +74,16 @@
       <span class="adv-range-readout" data-rotation-readout>{{rotation}}°</span>
     </div>
   </div>
+
+  {{#if canLock}}
+  <div class="form-group">
+    <label>{{localize "ALEM_DO_VEU.NodeEditor.LockedLabel"}}</label>
+    <div class="form-fields">
+      <input type="checkbox" name="locked" {{#if locked}}checked{{/if}}>
+    </div>
+    <p class="hint">{{localize "ALEM_DO_VEU.NodeEditor.LockedHint"}}</p>
+  </div>
+  {{/if}}
 
   {{#if canToggleHidden}}
   <div class="form-group">

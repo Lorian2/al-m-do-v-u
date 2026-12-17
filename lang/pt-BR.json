@@ -67,6 +67,7 @@
       "AddNoteTooltip": "Adicionar um post-it",
       "AddClippingTooltip": "Adicionar um recorte de jornal / documento",
       "AddQuestionTooltip": "Adicionar uma pergunta / hipótese central",
+      "AddZoneTooltip": "Adicionar zona / área de agrupamento no fundo (envolve os cartões selecionados)",
       "LinkMode": "Fio",
       "LinkModeTooltip": "Modo Fio: clique em um cartão e depois em outro para ligá-los (Esc cancela)",
       "LinkCardTooltip": "Ligar fio a partir deste cartão (depois clique no destino)",
@@ -85,6 +86,34 @@
       "ZoomOut": "Afastar",
       "ResetZoom": "Zoom 100%",
       "Fit": "Enquadrar tudo"
+    },
+    "Stamp": {
+      "suspect": "Suspeito",
+      "dead": "Morto",
+      "missing": "Desaparecido",
+      "cleared": "Descartado",
+      "danger": "Perigo",
+      "occult": "Oculto"
+    },
+    "Zone": {
+      "Untitled": "Área",
+      "CreateTitle": "Nova Zona de Agrupamento",
+      "EditTitle": "Editar Zona",
+      "Label": "Título da zona",
+      "LabelPlaceholder": "Ex.: Cena do Crime, Suspeitos, O Culto...",
+      "Color": "Cor da moldura",
+      "Locked": "Travar zona no lugar",
+      "ConfirmCreate": "Criar zona",
+      "ConfirmSave": "Salvar"
+    },
+    "BoardManage": {
+      "RenameTooltip": "Renomear este quadro",
+      "RenameTitle": "Renomear Quadro",
+      "RenameLabel": "Novo nome do quadro",
+      "RenameConfirm": "Renomear",
+      "DeleteTooltip": "Excluir este quadro",
+      "DeleteTitle": "Excluir Quadro",
+      "DeletePrompt": "Tem certeza que deseja excluir permanentemente o quadro {board} e seus bastidores?"
     },
     "CreateBoard": {
       "Title": "Novo Quadro de Investigação",
@@ -206,6 +235,11 @@
       "NoteColor": "Cor do papel",
       "AccentColor": "Cor de destaque",
       "PinColor": "Alfinete",
+      "Stamp": "Carimbo (opcional)",
+      "StampPlaceholder": "Clique num carimbo ou digite (ex.: ÁLIBI, ARCONTE)...",
+      "LockedLabel": "Travar cartão no lugar",
+      "LockedHint": "Impede arrastar ou apagar por acidente (fios continuam podendo ser ligados).",
+      "LockToggle": "Travar / destravar cartão",
       "Rotation": "Inclinação",
       "OpenDocument": "Abrir documento ligado",
       "Unlink": "Desvincular documento",

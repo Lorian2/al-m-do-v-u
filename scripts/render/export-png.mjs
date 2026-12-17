@@ -1,7 +1,8 @@
 /**
  * Exportação do quadro de investigação em PNG diretamente no navegador (Canvas 2D).
  */
-import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR } from "../constants.mjs";
+import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, DEFAULT_ZONE_COLOR } from "../constants.mjs";
+import { resolveStampVisual } from "../data/board-ops.mjs";
 import { pinPoint, stringMidpoint } from "./strings.mjs";
 import { nodesBounds } from "./viewport.mjs";
 
@@ -102,8 +103,20 @@ function drawPin(ctx, x, y, color) {
  */
 export async function renderBoardToCanvas(data, { padding = 72, maxDimension = 3200, includeHidden = false } = {}) {
   const nodesEntries = Object.entries(data?.nodes ?? {}).filter(([, n]) => includeHidden || !n.hidden);
+  const zonesEntries = Object.entries(data?.zones ?? {});
   const visibleNodeMap = Object.fromEntries(nodesEntries);
-  const bounds = nodesBounds(Object.values(visibleNodeMap)) ?? { x: -420, y: -280, width: 840, height: 560 };
+  let bounds = nodesBounds(Object.values(visibleNodeMap));
+  for (const [, z] of zonesEntries) {
+    if (!bounds) bounds = { x: z.x, y: z.y, width: z.width, height: z.height };
+    else {
+      const minX = Math.min(bounds.x, z.x);
+      const minY = Math.min(bounds.y, z.y);
+      const maxX = Math.max(bounds.x + bounds.width, z.x + z.width);
+      const maxY = Math.max(bounds.y + bounds.height, z.y + z.height);
+      bounds = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    }
+  }
+  bounds ??= { x: -420, y: -280, width: 840, height: 560 };
 
   const worldW = bounds.width + padding * 2;
   const worldH = bounds.height + padding * 2;
@@ -148,6 +161,36 @@ export async function renderBoardToCanvas(data, { padding = 72, maxDimension = 3
   ctx.save();
   ctx.scale(scale, scale);
   ctx.translate(-bounds.x + padding, -bounds.y + padding);
+
+  // 0. Zonas de agrupamento no fundo
+  for (const [, zone] of zonesEntries) {
+    const color = String(zone.color || DEFAULT_ZONE_COLOR);
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = color;
+    ctx.fillRect(zone.x, zone.y, zone.width, zone.height);
+    ctx.globalAlpha = 0.72;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 6]);
+    ctx.strokeRect(zone.x, zone.y, zone.width, zone.height);
+    ctx.setLineDash([]);
+    if (zone.label) {
+      ctx.font = 'bold 13px "Courier New", monospace';
+      const tw = ctx.measureText(zone.label.toUpperCase()).width;
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "rgba(22, 18, 15, 0.92)";
+      ctx.fillRect(zone.x + 10, zone.y - 13, tw + 20, 26);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(zone.x + 10, zone.y - 13, tw + 20, 26);
+      ctx.fillStyle = "#f4ece0";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(zone.label.toUpperCase(), zone.x + 20, zone.y);
+    }
+    ctx.restore();
+  }
 
   // 1. Cartões
   for (const [id, node] of nodesEntries) {
@@ -228,6 +271,29 @@ export async function renderBoardToCanvas(data, { padding = 72, maxDimension = 3
         ctx.font = "11px sans-serif";
         drawWrappedText(ctx, node.body, m.width / 2, 122, m.width - 24, 14, 2, "center");
       }
+    }
+
+    // Carimbo de tinta (se houver)
+    const i18n = globalThis.game?.i18n;
+    const stamp = resolveStampVisual(node.stamp, (k, fb) => (i18n?.has?.(k) ? i18n.localize(k) : fb));
+    if (stamp) {
+      ctx.save();
+      ctx.translate(m.width / 2, m.height * 0.56);
+      ctx.rotate(-0.24);
+      ctx.font = 'bold 16px "Courier New", monospace';
+      const sw = Math.min(m.width - 14, ctx.measureText(stamp.label).width + 20);
+      const sh = 28;
+      ctx.globalAlpha = 0.84;
+      ctx.fillStyle = "rgba(255, 250, 244, 0.72)";
+      ctx.fillRect(-sw / 2, -sh / 2, sw, sh);
+      ctx.strokeStyle = stamp.color;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-sw / 2, -sh / 2, sw, sh);
+      ctx.fillStyle = stamp.color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(stamp.label, 0, 1, sw - 10);
+      ctx.restore();
     }
 
     ctx.restore();

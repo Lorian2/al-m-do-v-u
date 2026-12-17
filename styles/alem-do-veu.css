@@ -237,6 +237,113 @@
     will-change: transform;
   }
 
+  .adv-zones {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .adv-zone {
+    position: absolute;
+    box-sizing: border-box;
+    border-radius: 4px;
+    border: 2px dashed color-mix(in srgb, var(--adv-zone-color, #d49b2a) 74%, transparent);
+    background: color-mix(in srgb, var(--adv-zone-color, #d49b2a) 12%, transparent);
+    pointer-events: none;
+  }
+
+  .adv-zone-header {
+    position: absolute;
+    top: -15px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    background: rgba(24, 19, 16, 0.92);
+    border: 1.5px solid var(--adv-zone-color, #d49b2a);
+    color: #f4ece0;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.52);
+    pointer-events: auto;
+    user-select: none;
+    cursor: default;
+  }
+
+  .adv-stage.adv-editable .adv-zone:not(.adv-zone-locked) .adv-zone-header {
+    cursor: grab;
+  }
+
+  .adv-zone-lock-icon {
+    display: none;
+    font-size: 10px;
+    color: #e6b85c;
+  }
+
+  .adv-zone.adv-zone-locked .adv-zone-lock-icon {
+    display: inline-block;
+  }
+
+  .adv-zone-actions {
+    display: none;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+  }
+
+  .adv-stage.adv-editable .adv-zone-header:hover .adv-zone-actions {
+    display: inline-flex;
+  }
+
+  .adv-zone-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f4ece0;
+    font-size: 10px;
+    cursor: pointer;
+  }
+
+  .adv-zone-btn:hover {
+    background: #8f161d;
+    border-color: #d9464e;
+  }
+
+  .adv-zone-resize {
+    display: none;
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+    pointer-events: auto;
+    background: linear-gradient(135deg, transparent 48%, var(--adv-zone-color, #d49b2a) 52%);
+    opacity: 0.65;
+    border-radius: 0 0 3px 0;
+  }
+
+  .adv-stage.adv-editable .adv-zone:not(.adv-zone-locked) .adv-zone-resize {
+    display: block;
+  }
+
+  .adv-zone-resize:hover {
+    opacity: 1;
+  }
+
   .adv-nodes {
     position: absolute;
     top: 0;
@@ -262,6 +369,10 @@
 
   .adv-stage.adv-editable .adv-node {
     cursor: grab;
+  }
+
+  .adv-stage.adv-editable .adv-node.adv-locked {
+    cursor: default;
   }
 
   .adv-node.adv-dragging {
@@ -477,6 +588,65 @@
     display: inline-flex;
   }
 
+  .adv-lock-tag {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    background: rgba(28, 22, 16, 0.88);
+    border: 1px solid rgba(230, 184, 92, 0.65);
+    color: #f5d27a;
+    font-size: 10px;
+    z-index: 26;
+    pointer-events: none;
+  }
+
+  .adv-node.adv-locked .adv-lock-tag {
+    display: inline-flex;
+  }
+
+  .adv-node.adv-hidden.adv-locked .adv-lock-tag {
+    left: 29px;
+  }
+
+  /* Carimbo de tinta estilo arquivo policial */
+  .adv-stamp {
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    transform: translate(-50%, -50%) rotate(-14deg);
+    max-width: 92%;
+    padding: 3px 9px;
+    border: 2.5px solid var(--adv-stamp-color, #a8141c);
+    border-radius: 3px;
+    background: rgba(255, 250, 244, 0.72);
+    color: var(--adv-stamp-color, #a8141c);
+    font-family: "Courier New", Courier, monospace;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 4px rgba(0, 0, 0, 0.25);
+    opacity: 0.88;
+    z-index: 24;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .adv-node.adv-question .adv-stamp {
+    background: rgba(24, 17, 16, 0.82);
+  }
+
   .adv-node.adv-polaroid .adv-photo {
     width: 160px;
     height: 160px;
@@ -614,8 +784,10 @@
   }
 
   .adv-stage:not(.adv-editable) .adv-card-btn-link,
+  .adv-stage:not(.adv-editable) .adv-card-btn-lock,
   .adv-stage:not(.adv-editable) .adv-card-btn-edit,
-  .adv-stage:not(.adv-editable) .adv-card-btn-delete {
+  .adv-stage:not(.adv-editable) .adv-card-btn-delete,
+  .adv-node.adv-locked .adv-card-btn-delete {
     display: none;
   }
 
@@ -910,6 +1082,32 @@
     min-width: 42px;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+
+  .alem-do-veu.adv-dialog .adv-stamp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+
+  .alem-do-veu.adv-dialog .adv-stamp-chip {
+    padding: 2px 7px;
+    border-radius: 3px;
+    border: 1.5px solid var(--chip-color, #a8141c);
+    background: rgba(255, 255, 255, 0.05);
+    color: #efe7dc;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .alem-do-veu.adv-dialog .adv-stamp-chip.active {
+    background: var(--chip-color, #a8141c);
+    color: #fff;
   }
 
   .alem-do-veu.adv-dialog .adv-linked-box {

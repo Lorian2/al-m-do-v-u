@@ -4,10 +4,14 @@
  * Cartões e fios ficam em TypedObjectField indexados por id (não em arrays): assim dois jogadores
  * mexendo ao mesmo tempo gravam chaves diferentes (`system.nodes.<id>.x`) e um não apaga o outro.
  */
-import { BOARD_SCOPES, BOARD_THEMES, DEFAULT_LEGEND, DEFAULT_PIN, NODE_KINDS, STRING_DASHES } from "../constants.mjs";
+import {
+  BOARD_SCOPES, BOARD_THEMES, DEFAULT_LEGEND, DEFAULT_PIN, DEFAULT_ZONE_COLOR,
+  MIN_ZONE_SIZE, NODE_KINDS, STRING_DASHES
+} from "../constants.mjs";
 
 const {
-  SchemaField, StringField, NumberField, TypedObjectField, FilePathField, DocumentUUIDField, ColorField
+  BooleanField, ColorField, DocumentUUIDField, FilePathField, NumberField,
+  SchemaField, StringField, TypedObjectField
 } = foundry.data.fields;
 
 const choicesOf = (list, prefix) => Object.fromEntries(list.map(k => [k, `${prefix}.${k}`]));
@@ -51,6 +55,10 @@ export class BoardData extends foundry.abstract.TypeDataModel {
         /** Documento ligado (ator, item, página, cena...): clique duplo abre. */
         uuid: new DocumentUUIDField(),
         pin: new ColorField({ required: true, nullable: false, initial: DEFAULT_PIN }),
+        /** Carimbo visual (chave predefinida como "dead"/"suspect" ou texto livre). */
+        stamp: new StringField({ required: true, blank: true, initial: "" }),
+        /** Quando travado, o cartão não pode ser arrastado nem apagado por acidente. */
+        locked: new BooleanField({ required: true, initial: false }),
         author: new StringField({ required: true, blank: true, initial: "" }),
         createdAt: new NumberField({ required: true, nullable: false, integer: true, initial: 0 })
       })),
@@ -59,6 +67,17 @@ export class BoardData extends foundry.abstract.TypeDataModel {
         to: new StringField({ required: true, blank: false }),
         type: new StringField({ required: true, blank: false, initial: "confirmed" }),
         label: new StringField({ required: true, blank: true, initial: "" }),
+        author: new StringField({ required: true, blank: true, initial: "" })
+      })),
+      /** Zonas / áreas de agrupamento no fundo do quadro (ex.: "Suspeitos", "Cena do Crime"). */
+      zones: new TypedObjectField(new SchemaField({
+        x: new NumberField({ required: true, nullable: false, initial: 0 }),
+        y: new NumberField({ required: true, nullable: false, initial: 0 }),
+        width: new NumberField({ required: true, nullable: false, min: MIN_ZONE_SIZE.width, initial: 420 }),
+        height: new NumberField({ required: true, nullable: false, min: MIN_ZONE_SIZE.height, initial: 300 }),
+        label: new StringField({ required: true, blank: true, initial: "" }),
+        color: new ColorField({ required: true, nullable: false, initial: DEFAULT_ZONE_COLOR }),
+        locked: new BooleanField({ required: true, initial: false }),
         author: new StringField({ required: true, blank: true, initial: "" })
       }))
     };

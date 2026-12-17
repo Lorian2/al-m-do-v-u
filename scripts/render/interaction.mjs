@@ -8,7 +8,7 @@
  * - editar e excluir cartões/fios (botões, clique duplo, botão direito, Delete)
  * - soltar documentos da barra lateral (drop)
  */
-import { cardMetricsOf } from "../constants.mjs";
+import { cardMetricsOf, MIN_ZONE_SIZE } from "../constants.mjs";
 import { nodesInRect, roundCoord } from "../data/board-ops.mjs";
 import { screenToWorld, stageScaleOf } from "./viewport.mjs";
 
@@ -98,6 +98,7 @@ export class BoardInteraction {
     let groupDrag = null;
     let pinDrag = null;
     let marqueeDrag = null;
+    let zoneDrag = null;
 
     /* ---------- Pointer Down ---------- */
     stage.addEventListener("pointerdown", event => {
@@ -142,11 +143,50 @@ export class BoardInteraction {
           const pos = this.renderer.getNodePosition(id);
           const m = cardMetricsOf(card.dataset.kind);
           this.#emit("boardping", { x: (pos?.x ?? 0) + m.width / 2, y: (pos?.y ?? 0) + m.height / 2, nodeId: id });
-        } else if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
+        } else if (action === "lock" && this.renderer.editable) this.#emit("nodelocktoggle", { id });
+        else if (action === "edit" && this.renderer.editable) this.#emit("nodeedit", { id });
         else if (action === "delete" && this.renderer.editable) this.#emit("nodesdelete", { ids: [id] });
         else if (action === "reveal" && this.renderer.canHide) this.#emit("nodereveal", { id });
         else if (action === "hide" && this.renderer.canHide) this.#emit("nodehide", { id });
         else if (action === "open" && card.dataset.uuid) this.#emit("nodeopen", { id, uuid: card.dataset.uuid });
+        return;
+      }
+
+      // Botões e arrasto/redimensionamento de Zonas de agrupamento no fundo
+      const zoneBtn = event.target.closest?.("[data-zone-action]");
+      if (zoneBtn && this.renderer.editable) {
+        event.stopPropagation();
+        const zoneEl = zoneBtn.closest(".adv-zone");
+        const zid = zoneEl?.dataset.zoneId;
+        if (!zid) return;
+        const action = zoneBtn.dataset.zoneAction;
+        if (action === "edit") this.#emit("zoneedit", { id: zid });
+        else if (action === "lock") this.#emit("zonelocktoggle", { id: zid });
+        else if (action === "delete") this.#emit("zonedelete", { id: zid });
+        return;
+      }
+
+      const zoneHeader = event.target.closest?.(".adv-zone-header");
+      const zoneResize = event.target.closest?.(".adv-zone-resize");
+      if ((zoneHeader || zoneResize) && this.renderer.editable) {
+        const zoneEl = (zoneHeader || zoneResize).closest(".adv-zone");
+        const zid = zoneEl?.dataset.zoneId;
+        const zone = zid ? this.renderer.data?.zones?.[zid] : null;
+        if (!zone || zone.locked) return;
+        event.preventDefault();
+        event.stopPropagation();
+        zoneDrag = {
+          mode: zoneResize ? "resize" : "move",
+          pointerId: event.pointerId,
+          id: zid,
+          el: zoneEl,
+          sx: event.clientX,
+          sy: event.clientY,
+          ox: zone.x, oy: zone.y, ow: zone.width, oh: zone.height,
+          nx: zone.x, ny: zone.y, nw: zone.width, nh: zone.height,
+          moved: false
+        };
+        stage.setPointerCapture(event.pointerId);
         return;
       }
 
@@ -198,9 +238,10 @@ export class BoardInteraction {
         }
         if (!this.renderer.editable) return;
 
-        // Prepara arrasto em grupo para todos os cartões selecionados
+        // Prepara arrasto em grupo apenas para cartões selecionados que NÃO estejam travados
         const origins = new Map();
         for (const sid of this.renderer.selectedNodeIds) {
+          if (this.renderer.data?.nodes?.[sid]?.locked) continue;
           const pos = this.renderer.getNodePosition(sid);
           if (pos) origins.set(sid, { x: pos.x, y: pos.y });
         }
@@ -278,6 +319,29 @@ export class BoardInteraction {
         return;
       }
 
+      if (zoneDrag && event.pointerId === zoneDrag.pointerId) {
+        const dx = event.clientX - zoneDrag.sx;
+        const dy = event.clientY - zoneDrag.sy;
+        if (!zoneDrag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+        zoneDrag.moved = true;
+        const zoom = this.renderer.view.zoom;
+        const scale = this.#stageScale();
+        const wdx = dx / (zoom * scale.x);
+        const wdy = dy / (zoom * scale.y);
+        if (zoneDrag.mode === "move") {
+          zoneDrag.nx = roundCoord(zoneDrag.ox + wdx);
+          zoneDrag.ny = roundCoord(zoneDrag.oy + wdy);
+          zoneDrag.el.style.left = `${zoneDrag.nx}px`;
+          zoneDrag.el.style.top = `${zoneDrag.ny}px`;
+        } else {
+          zoneDrag.nw = Math.max(MIN_ZONE_SIZE.width, roundCoord(zoneDrag.ow + wdx));
+          zoneDrag.nh = Math.max(MIN_ZONE_SIZE.height, roundCoord(zoneDrag.oh + wdy));
+          zoneDrag.el.style.width = `${zoneDrag.nw}px`;
+          zoneDrag.el.style.height = `${zoneDrag.nh}px`;
+        }
+        return;
+      }
+
       if (marqueeDrag && event.pointerId === marqueeDrag.pointerId) {
         marqueeDrag.x2 = cursorWorld.x;
         marqueeDrag.y2 = cursorWorld.y;
@@ -316,6 +380,19 @@ export class BoardInteraction {
         } else if (drag.moved && cancelled) {
           this.renderer.clearLivePositions();
           if (this.renderer.data) this.renderer.sync(this.renderer.data);
+        }
+      }
+
+      if (zoneDrag && event.pointerId === zoneDrag.pointerId) {
+        const d = zoneDrag;
+        zoneDrag = null;
+        if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+        if (d.moved && !cancelled) {
+          const patch = d.mode === "move" ? { x: d.nx, y: d.ny } : { width: d.nw, height: d.nh };
+          const prev = d.mode === "move" ? { x: d.ox, y: d.oy } : { width: d.ow, height: d.oh };
+          this.#emit("zoneupdate", { id: d.id, patch, prev });
+        } else if (d.moved && cancelled && this.renderer.data) {
+          this.renderer.sync(this.renderer.data);
         }
       }
 
@@ -374,6 +451,12 @@ export class BoardInteraction {
       const linkEl = event.target.closest?.(".adv-string-group, .adv-link-label");
       if (linkEl && this.renderer.editable) {
         this.#emit("linkedit", { id: linkEl.dataset.linkId });
+        return;
+      }
+      const zoneHeader = event.target.closest?.(".adv-zone-header");
+      if (zoneHeader && this.renderer.editable && !event.target.closest?.("[data-zone-action]")) {
+        const zid = zoneHeader.closest(".adv-zone")?.dataset.zoneId;
+        if (zid) this.#emit("zoneedit", { id: zid });
       }
     }, { signal });
 

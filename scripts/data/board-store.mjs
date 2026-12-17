@@ -3,7 +3,7 @@
  * Toda alteração usa caminhos por chave (`system.nodes.<id>...`) e `ForcedDeletion` do V14
  * para evitar que dois jogadores editando ao mesmo tempo apaguem o trabalho um do outro.
  */
-import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, NODE_KINDS, STRING_DASHES } from "../constants.mjs";
+import { BOARD_THEMES, BOARD_TYPE, DEFAULT_PIN, DEFAULT_ZONE_COLOR, MIN_ZONE_SIZE, NODE_KINDS, STRING_DASHES } from "../constants.mjs";
 import {
   clampRotation, findConnectedLinkIds, findExistingLink, randomRotation, roundCoord, sortedLegendEntries
 } from "./board-ops.mjs";
@@ -81,8 +81,23 @@ function serializeNode(node) {
     color: node.color ? String(node.color) : null,
     uuid: node.uuid || null,
     pin: String(node.pin || DEFAULT_PIN),
+    stamp: String(node.stamp ?? "").trim().slice(0, 32),
+    locked: Boolean(node.locked),
     author: node.author || game.user.id,
     createdAt: Number(node.createdAt || Date.now())
+  };
+}
+
+function serializeZone(zone) {
+  return {
+    x: roundCoord(zone.x),
+    y: roundCoord(zone.y),
+    width: Math.max(MIN_ZONE_SIZE.width, roundCoord(Number(zone.width ?? 420))),
+    height: Math.max(MIN_ZONE_SIZE.height, roundCoord(Number(zone.height ?? 300))),
+    label: String(zone.label ?? "").trim().slice(0, 80),
+    color: String(zone.color || DEFAULT_ZONE_COLOR),
+    locked: Boolean(zone.locked),
+    author: zone.author || game.user.id
   };
 }
 
@@ -103,7 +118,8 @@ function serializeLink(link) {
 /** Cria um novo cartão (polaroid, post-it, recorte ou pergunta) no quadro ou nos bastidores. */
 export async function addNode(page, {
   id = null, kind = "polaroid", x = 0, y = 0, img = null, caption = "", body = "", color = null,
-  uuid = null, pin = DEFAULT_PIN, rotation = null, hidden = false, author = null, silent = false
+  uuid = null, pin = DEFAULT_PIN, stamp = "", locked = false, rotation = null, hidden = false,
+  author = null, silent = false
 } = {}) {
   let target = page;
   if (hidden) {
@@ -126,6 +142,8 @@ export async function addNode(page, {
     color: color ? String(color) : null,
     uuid: uuid || null,
     pin: String(pin || DEFAULT_PIN),
+    stamp: String(stamp ?? "").trim().slice(0, 32),
+    locked: Boolean(locked),
     author: author || game.user.id,
     createdAt: Date.now()
   };
@@ -144,14 +162,15 @@ export async function moveNode(page, id, x, y) {
   return moveNodes(page, { [id]: { x, y } });
 }
 
-/** Move vários cartões em lote (uma única gravação por página atingida). */
-export async function moveNodes(page, positions = {}) {
+/** Move vários cartões em lote (ignora cartões travados a menos que `force: true`). */
+export async function moveNodes(page, positions = {}, { force = false } = {}) {
   const pubUpdate = {};
   const bsUpdate = {};
   let bs = null;
   for (const [id, pos] of Object.entries(positions)) {
     const found = resolveNodeTarget(page, id);
     if (!found || !found.target.isOwner) continue;
+    if (found.node.locked && !force) continue;
     const bag = found.hidden ? bsUpdate : pubUpdate;
     if (found.hidden) bs = found.target;
     bag[`system.nodes.${id}.x`] = roundCoord(pos.x);
@@ -177,6 +196,8 @@ export async function updateNode(page, id, patch = {}) {
   if ("body" in patch) update[`system.nodes.${id}.body`] = String(patch.body ?? "").trim();
   if ("color" in patch) update[`system.nodes.${id}.color`] = patch.color ? String(patch.color) : null;
   if ("pin" in patch) update[`system.nodes.${id}.pin`] = String(patch.pin || DEFAULT_PIN);
+  if ("stamp" in patch) update[`system.nodes.${id}.stamp`] = String(patch.stamp ?? "").trim().slice(0, 32);
+  if ("locked" in patch) update[`system.nodes.${id}.locked`] = Boolean(patch.locked);
   if ("rotation" in patch) update[`system.nodes.${id}.rotation`] = clampRotation(Number(patch.rotation));
   if ("uuid" in patch) update[`system.nodes.${id}.uuid`] = patch.uuid || null;
   if ("x" in patch) update[`system.nodes.${id}.x`] = roundCoord(patch.x);
@@ -191,12 +212,12 @@ export async function updateNode(page, id, patch = {}) {
 }
 
 /** Remove um cartão e todos os fios presos a ele. */
-export async function deleteNode(page, id) {
-  return deleteNodes(page, [id]);
+export async function deleteNode(page, id, opts = {}) {
+  return deleteNodes(page, [id], opts);
 }
 
-/** Remove vários cartões (e todos os fios presos a eles) em lote com `ForcedDeletion`. */
-export async function deleteNodes(page, ids = []) {
+/** Remove vários cartões (e todos os fios presos a eles) em lote com `ForcedDeletion`. Ignora travados salvo `force: true`. */
+export async function deleteNodes(page, ids = [], { force = false } = {}) {
   const list = [...new Set(ids)].filter(Boolean);
   if (!list.length) return false;
   const pubUpdate = {};
@@ -206,6 +227,7 @@ export async function deleteNodes(page, ids = []) {
   for (const id of list) {
     const found = resolveNodeTarget(page, id);
     if (!found || !found.target.isOwner) continue;
+    if (found.node.locked && !force) continue;
     if (found.hidden) {
       bsUpdate[`system.nodes.${id}`] = del();
       for (const lid of findConnectedLinkIds(found.target.system.links, id)) {
@@ -498,5 +520,68 @@ export async function setTheme(page, theme) {
   if (!ensureEditable(page)) return false;
   if (!BOARD_THEMES.includes(theme)) return false;
   await page.update({ "system.theme": theme });
+  return true;
+}
+
+/* ---------------------------------------- */
+/*  Zonas de agrupamento e gestão do quadro */
+/* ---------------------------------------- */
+
+/** Cria uma zona de agrupamento no fundo do quadro. */
+export async function addZone(page, {
+  id = null, x = 0, y = 0, width = 420, height = 300,
+  label = "", color = DEFAULT_ZONE_COLOR, locked = false, author = null
+} = {}) {
+  if (!ensureEditable(page)) return null;
+  const zoneId = id || foundry.utils.randomID();
+  const zone = serializeZone({ x, y, width, height, label, color, locked, author });
+  await page.update({ [`system.zones.${zoneId}`]: zone });
+  return { id: zoneId, zone };
+}
+
+/** Atualiza posição, tamanho, título, cor ou trava de uma zona. */
+export async function updateZone(page, id, patch = {}) {
+  if (!ensureEditable(page)) return false;
+  const current = page?.system?.zones?.[id];
+  if (!current) return false;
+  const update = {};
+  if ("x" in patch) update[`system.zones.${id}.x`] = roundCoord(patch.x);
+  if ("y" in patch) update[`system.zones.${id}.y`] = roundCoord(patch.y);
+  if ("width" in patch) update[`system.zones.${id}.width`] = Math.max(MIN_ZONE_SIZE.width, roundCoord(patch.width));
+  if ("height" in patch) update[`system.zones.${id}.height`] = Math.max(MIN_ZONE_SIZE.height, roundCoord(patch.height));
+  if ("label" in patch) update[`system.zones.${id}.label`] = String(patch.label ?? "").trim().slice(0, 80);
+  if ("color" in patch) update[`system.zones.${id}.color`] = String(patch.color || DEFAULT_ZONE_COLOR);
+  if ("locked" in patch) update[`system.zones.${id}.locked`] = Boolean(patch.locked);
+  if (Object.keys(update).length) await page.update(update);
+  return true;
+}
+
+/** Remove uma zona do quadro usando `ForcedDeletion`. */
+export async function deleteZone(page, id) {
+  if (!ensureEditable(page)) return false;
+  if (!(id in (page?.system?.zones ?? {}))) return false;
+  await page.update({ [`system.zones.${id}`]: del() });
+  return true;
+}
+
+/** Renomeia a página do quadro (e atualiza o título dos bastidores ligados se for Mestre). */
+export async function renameBoard(page, newName) {
+  if (!ensureEditable(page)) return false;
+  const clean = String(newName ?? "").trim().slice(0, 100);
+  if (!clean || clean === page.name) return false;
+  await page.update({ name: clean });
+  const bs = getBackstagePage(page);
+  if (bs) {
+    await bs.update({ name: game.i18n.format("ALEM_DO_VEU.Backstage.AutoName", { board: clean }) });
+  }
+  return true;
+}
+
+/** Exclui a página do quadro (e sua página de bastidores se o usuário for Mestre). */
+export async function deleteBoard(page) {
+  if (!ensureEditable(page)) return false;
+  const bs = getBackstagePage(page);
+  if (bs) await bs.delete();
+  await page.delete();
   return true;
 }

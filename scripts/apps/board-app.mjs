@@ -3,14 +3,15 @@
  * Um quadro = uma página "alem-do-veu.board". Uma janela por página.
  * Para o Mestre, mescla automaticamente a página de bastidores (cartões e fios ocultos).
  */
-import { BOARD_TYPE, cardMetricsOf, MODULE_ID } from "../constants.mjs";
+import { BOARD_TYPE, cardMetricsOf, DEFAULT_ZONE_COLOR, MODULE_ID } from "../constants.mjs";
 import { buildCardFromDocument, getSystemBoardDefaults } from "../adapters/registry.mjs";
-import { centeredCardPos, mergeBoardView, sortedLegendEntries } from "../data/board-ops.mjs";
-import { getBackstagePage, revealAllBackstage, setTheme } from "../data/board-store.mjs";
+import { centeredCardPos, mergeBoardView, sortedLegendEntries, ZONE_COLORS, zoneRectForNodes } from "../data/board-ops.mjs";
+import { deleteBoard, getBackstagePage, renameBoard, revealAllBackstage, setTheme } from "../data/board-store.mjs";
 import { historyFor } from "../data/history.mjs";
 import {
-  recordedAddLink, recordedAddNode, recordedDeleteLink, recordedDeleteNodes,
-  recordedHideNode, recordedMoveNodes, recordedRevealNode
+  recordedAddLink, recordedAddNode, recordedAddZone, recordedDeleteLink, recordedDeleteNodes,
+  recordedDeleteZone, recordedHideNode, recordedMoveNodes, recordedRevealNode,
+  recordedToggleLock, recordedUpdateZone
 } from "../data/recorded-ops.mjs";
 import { createSampleBoard } from "../data/starter-board.mjs";
 import { requestCreatePersonalBoard } from "../net/queries.mjs";
@@ -39,8 +40,11 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     position: { width: 1160, height: 740 },
     actions: {
       createBoard: BoardApp.#onCreateBoard,
+      renameBoard: BoardApp.#onRenameBoard,
+      deleteBoard: BoardApp.#onDeleteBoard,
       addCard: BoardApp.#onAddCard,
       addPolaroid: BoardApp.#onAddCard,
+      addZone: BoardApp.#onAddZone,
       suggestPolaroid: BoardApp.#onSuggestPolaroid,
       toggleHiddenMode: BoardApp.#onToggleHiddenMode,
       toggleBackstageVisible: BoardApp.#onToggleBackstageVisible,
@@ -264,6 +268,7 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       allowDrop: true,
       labels: {
         link: game.i18n.localize("ALEM_DO_VEU.Toolbar.LinkCardTooltip"),
+        lock: game.i18n.localize("ALEM_DO_VEU.NodeEditor.LockToggle"),
         edit: game.i18n.localize("ALEM_DO_VEU.Common.Edit"),
         open: game.i18n.localize("ALEM_DO_VEU.NodeEditor.OpenDocument"),
         remove: game.i18n.localize("ALEM_DO_VEU.Common.Delete"),
@@ -271,6 +276,8 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
         hide: game.i18n.localize("ALEM_DO_VEU.Backstage.Hide"),
         ping: game.i18n.localize("ALEM_DO_VEU.Presence.PingCard"),
         hiddenBadge: game.i18n.localize("ALEM_DO_VEU.Backstage.HiddenBadge"),
+        lockedBadge: game.i18n.localize("ALEM_DO_VEU.NodeEditor.LockedLabel"),
+        zoneUntitled: game.i18n.localize("ALEM_DO_VEU.Zone.Untitled"),
         pinHint: game.i18n.localize("ALEM_DO_VEU.Hints.PinDrag")
       }
     });
@@ -324,6 +331,9 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     r.addEventListener("nodeedit", e => {
       NodeEditor.open(this.page, { nodeId: e.detail.id });
     });
+    r.addEventListener("nodelocktoggle", async e => {
+      await recordedToggleLock(this.page, e.detail.id);
+    });
     r.addEventListener("nodesdelete", async e => {
       await recordedDeleteNodes(this.page, e.detail.ids);
     });
@@ -349,6 +359,19 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     r.addEventListener("linkdelete", async e => {
       await recordedDeleteLink(this.page, e.detail.id);
+    });
+    r.addEventListener("zoneupdate", async e => {
+      await recordedUpdateZone(this.page, e.detail.id, e.detail.patch, e.detail.prev);
+    });
+    r.addEventListener("zoneedit", async e => {
+      await this.#editZoneDialog(e.detail.id);
+    });
+    r.addEventListener("zonelocktoggle", async e => {
+      const z = this.page.system.zones?.[e.detail.id];
+      if (z) await recordedUpdateZone(this.page, e.detail.id, { locked: !z.locked }, { locked: Boolean(z.locked) });
+    });
+    r.addEventListener("zonedelete", async e => {
+      await recordedDeleteZone(this.page, e.detail.id);
     });
     r.addEventListener("dropdocument", async e => {
       await this.#onDrop(e.detail.event, e.detail.world);
@@ -624,6 +647,112 @@ export class BoardApp extends HandlebarsApplicationMixin(ApplicationV2) {
       BoardApp.open(created);
       await this.close();
     }
+  }
+
+  static async #onRenameBoard() {
+    if (!this.page.isOwner) return;
+    const esc = foundry.utils.escapeHTML;
+    const result = await DialogV2.input({
+      window: { title: game.i18n.localize("ALEM_DO_VEU.BoardManage.RenameTitle"), icon: "fa-solid fa-pen-to-square" },
+      content: `
+        <div class="form-group">
+          <label>${game.i18n.localize("ALEM_DO_VEU.BoardManage.RenameLabel")}</label>
+          <div class="form-fields">
+            <input type="text" name="name" value="${esc(this.page.name)}" autofocus>
+          </div>
+        </div>`,
+      ok: { label: game.i18n.localize("ALEM_DO_VEU.BoardManage.RenameConfirm") }
+    });
+    if (result?.name) await renameBoard(this.page, result.name);
+  }
+
+  static async #onDeleteBoard() {
+    if (!this.page.isOwner) return;
+    const esc = foundry.utils.escapeHTML;
+    const ok = await DialogV2.confirm({
+      window: { title: game.i18n.localize("ALEM_DO_VEU.BoardManage.DeleteTitle"), icon: "fa-solid fa-trash-can" },
+      content: `<p>${game.i18n.format("ALEM_DO_VEU.BoardManage.DeletePrompt", { board: `<strong>${esc(this.page.name)}</strong>` })}</p>`
+    });
+    if (!ok) return;
+    const fallback = listBoards().find(p => p.uuid !== this.page.uuid) ?? null;
+    await deleteBoard(this.page);
+    if (fallback) BoardApp.open(fallback);
+  }
+
+  async #zoneDialog({ title, label = "", color = DEFAULT_ZONE_COLOR, locked = false, showLock = false, okLabel }) {
+    const esc = foundry.utils.escapeHTML;
+    const currentColor = String(color || DEFAULT_ZONE_COLOR);
+    const colorOpts = ZONE_COLORS.map(c =>
+      `<option value="${c}" ${c.toLowerCase() === currentColor.toLowerCase() ? "selected" : ""}>${c}</option>`
+    ).join("");
+    const lockField = showLock ? `
+      <div class="form-group">
+        <label>${game.i18n.localize("ALEM_DO_VEU.Zone.Locked")}</label>
+        <div class="form-fields"><input type="checkbox" name="locked" ${locked ? "checked" : ""}></div>
+      </div>` : "";
+    return DialogV2.input({
+      window: { title, icon: "fa-solid fa-object-group" },
+      content: `
+        <div class="form-group">
+          <label>${game.i18n.localize("ALEM_DO_VEU.Zone.Label")}</label>
+          <div class="form-fields">
+            <input type="text" name="label" value="${esc(label)}" placeholder="${esc(game.i18n.localize("ALEM_DO_VEU.Zone.LabelPlaceholder"))}" autofocus>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>${game.i18n.localize("ALEM_DO_VEU.Zone.Color")}</label>
+          <div class="form-fields">
+            <input type="color" name="color" value="${esc(currentColor)}" list="adv-zone-colors">
+            <datalist id="adv-zone-colors">${colorOpts}</datalist>
+          </div>
+        </div>
+        ${lockField}`,
+      ok: { label: okLabel }
+    });
+  }
+
+  static async #onAddZone() {
+    if (!this.page.isOwner || !this.renderer) return;
+    const result = await this.#zoneDialog({
+      title: game.i18n.localize("ALEM_DO_VEU.Zone.CreateTitle"),
+      okLabel: game.i18n.localize("ALEM_DO_VEU.Zone.ConfirmCreate")
+    });
+    if (!result) return;
+
+    const sel = this.renderer.selection;
+    let rect;
+    if (sel.kind === "node" && sel.ids.length) {
+      const merged = this.mergedData();
+      const selectedNodes = sel.ids.map(id => merged.nodes[id]).filter(Boolean);
+      rect = zoneRectForNodes(selectedNodes);
+    } else {
+      const c = this.renderer.viewportCenter();
+      rect = { x: Math.round(c.x - 210), y: Math.round(c.y - 150), width: 420, height: 300 };
+    }
+    await recordedAddZone(this.page, {
+      ...rect,
+      label: result.label || game.i18n.localize("ALEM_DO_VEU.Zone.Untitled"),
+      color: result.color || DEFAULT_ZONE_COLOR
+    });
+  }
+
+  async #editZoneDialog(zoneId) {
+    const z = this.page.system.zones?.[zoneId];
+    if (!z || !this.page.isOwner) return;
+    const result = await this.#zoneDialog({
+      title: game.i18n.localize("ALEM_DO_VEU.Zone.EditTitle"),
+      label: z.label,
+      color: String(z.color || DEFAULT_ZONE_COLOR),
+      locked: Boolean(z.locked),
+      showLock: true,
+      okLabel: game.i18n.localize("ALEM_DO_VEU.Zone.ConfirmSave")
+    });
+    if (!result) return;
+    await recordedUpdateZone(this.page, zoneId, {
+      label: result.label ?? "",
+      color: result.color || DEFAULT_ZONE_COLOR,
+      locked: Boolean(result.locked)
+    });
   }
 
   static #onAddCard(event, target) {

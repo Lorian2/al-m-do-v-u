@@ -67,6 +67,7 @@
       "AddNoteTooltip": "Add a sticky note",
       "AddClippingTooltip": "Add a newspaper / document clipping",
       "AddQuestionTooltip": "Add a central question / hypothesis",
+      "AddZoneTooltip": "Add background grouping zone (wraps selected cards if any)",
       "LinkMode": "String",
       "LinkModeTooltip": "String Mode: click a card then click another to connect them (Esc cancels)",
       "LinkCardTooltip": "Connect a string from this card (then click target card)",
@@ -85,6 +86,34 @@
       "ZoomOut": "Zoom out",
       "ResetZoom": "Reset zoom (100%)",
       "Fit": "Fit to board"
+    },
+    "Stamp": {
+      "suspect": "Suspect",
+      "dead": "Dead",
+      "missing": "Missing",
+      "cleared": "Cleared",
+      "danger": "Danger",
+      "occult": "Occult"
+    },
+    "Zone": {
+      "Untitled": "Area",
+      "CreateTitle": "New Grouping Zone",
+      "EditTitle": "Edit Zone",
+      "Label": "Zone label",
+      "LabelPlaceholder": "e.g. Crime Scene, Suspects, The Cult...",
+      "Color": "Frame color",
+      "Locked": "Lock zone in place",
+      "ConfirmCreate": "Create zone",
+      "ConfirmSave": "Save"
+    },
+    "BoardManage": {
+      "RenameTooltip": "Rename this board",
+      "RenameTitle": "Rename Board",
+      "RenameLabel": "New board name",
+      "RenameConfirm": "Rename",
+      "DeleteTooltip": "Delete this board",
+      "DeleteTitle": "Delete Board",
+      "DeletePrompt": "Are you sure you want to permanently delete board {board} and its backstage?"
     },
     "CreateBoard": {
       "Title": "New Investigation Board",
@@ -206,6 +235,11 @@
       "NoteColor": "Paper color",
       "AccentColor": "Accent color",
       "PinColor": "Pushpin",
+      "Stamp": "Stamp (optional)",
+      "StampPlaceholder": "Pick a stamp or type custom text (e.g. ALIBI, ARCHON)...",
+      "LockedLabel": "Lock card in place",
+      "LockedHint": "Prevents accidental dragging or deletion (strings can still connect).",
+      "LockToggle": "Lock / unlock card",
       "Rotation": "Tilt",
       "OpenDocument": "Open linked document",
       "Unlink": "Unlink document",

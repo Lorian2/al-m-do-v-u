@@ -38,3 +38,16 @@ export function cardMetricsOf(kind) {
 export const DEFAULT_PIN = "#b3121b";
 export const DEFAULT_NOTE_COLOR = "#f3dc7a";
 export const DEFAULT_QUESTION_COLOR = "#b3121b";
+export const DEFAULT_ZONE_COLOR = "#d49b2a";
+
+/** Carimbos prontos estilo arquivo policial / KULT (também aceita texto livre). */
+export const STAMP_PRESETS = Object.freeze([
+  Object.freeze({ key: "suspect", color: "#c26a19" }),
+  Object.freeze({ key: "dead", color: "#a8141c" }),
+  Object.freeze({ key: "missing", color: "#b84b18" }),
+  Object.freeze({ key: "cleared", color: "#286e49" }),
+  Object.freeze({ key: "danger", color: "#8c0f16" }),
+  Object.freeze({ key: "occult", color: "#6e259c" })
+]);
+
+export const MIN_ZONE_SIZE = Object.freeze({ width: 180, height: 140 });

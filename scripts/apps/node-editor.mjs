@@ -2,7 +2,7 @@
  * Janela unificada para criar, editar ou sugerir qualquer tipo de cartão:
  * polaroid, post-it (`note`), recorte datilografado (`clipping`) ou pergunta/hipótese (`question`).
  */
-import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS } from "../constants.mjs";
+import { DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_QUESTION_COLOR, MODULE_ID, NODE_KINDS, STAMP_PRESETS } from "../constants.mjs";
 import { getDocumentCardMeta } from "../adapters/registry.mjs";
 import { NOTE_COLORS, PIN_COLORS, randomRotation } from "../data/board-ops.mjs";
 import { resolveNodeTarget } from "../data/board-store.mjs";
@@ -32,6 +32,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       pickKind: NodeEditor.#onPickKind,
       pickPin: NodeEditor.#onPickPin,
       pickColor: NodeEditor.#onPickColor,
+      pickStamp: NodeEditor.#onPickStamp,
       openLinked: NodeEditor.#onOpenLinked,
       unlink: NodeEditor.#onUnlink,
       deleteNode: NodeEditor.#onDelete
@@ -82,6 +83,8 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       body: src.body ?? "",
       color: src.color ? String(src.color) : null,
       pin: String(src.pin ?? DEFAULT_PIN),
+      stamp: String(src.stamp ?? ""),
+      locked: Boolean(src.locked),
       rotation: src.rotation != null ? Number(src.rotation) : randomRotation(),
       uuid: src.uuid ?? null,
       hidden: found ? found.hidden : !!hidden
@@ -106,6 +109,10 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     if (colorEl) this.draft.color = colorEl.value || null;
     const pinEl = el.querySelector('[name="pin"]');
     if (pinEl) this.draft.pin = pinEl.value || DEFAULT_PIN;
+    const stampEl = el.querySelector('[name="stamp"]');
+    if (stampEl) this.draft.stamp = stampEl.value ?? "";
+    const lockEl = el.querySelector('[name="locked"]');
+    if (lockEl) this.draft.locked = Boolean(lockEl.checked);
     const rotEl = el.querySelector('[name="rotation"]');
     if (rotEl) this.draft.rotation = Number(rotEl.value ?? 0);
     const hidEl = el.querySelector('[name="hidden"]');
@@ -149,6 +156,15 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       cardColors: colorPalette.map(c => ({ color: c, active: c.toLowerCase() === activeColor.toLowerCase() })),
       pin: d.pin,
       pinColors: PIN_COLORS.map(c => ({ color: c, active: c.toLowerCase() === d.pin.toLowerCase() })),
+      stamp: d.stamp,
+      stampPresets: STAMP_PRESETS.map(p => ({
+        key: p.key,
+        color: p.color,
+        label: game.i18n.localize(`ALEM_DO_VEU.Stamp.${p.key}`),
+        active: d.stamp.toLowerCase() === p.key
+      })),
+      locked: d.locked,
+      canLock: !this.suggestMode,
       rotation: d.rotation,
       uuid: d.uuid,
       linkedName: linkedDoc?.name ?? d.uuid,
@@ -170,6 +186,15 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     const colorInput = this.element.querySelector('input[name="color"]');
     if (colorInput) {
       colorInput.addEventListener("input", () => this.#highlightSwatches("[data-action='pickColor']", colorInput.value));
+    }
+    const stampInput = this.element.querySelector('input[name="stamp"]');
+    if (stampInput) {
+      stampInput.addEventListener("input", () => {
+        const lower = stampInput.value.trim().toLowerCase();
+        for (const btn of this.element.querySelectorAll("[data-action='pickStamp']")) {
+          btn.classList.toggle("active", btn.dataset.stamp === lower);
+        }
+      });
     }
   }
 
@@ -210,6 +235,18 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
+  static #onPickStamp(event, target) {
+    const key = target.dataset.stamp ?? "";
+    const input = this.element.querySelector('input[name="stamp"]');
+    if (!input) return;
+    const next = input.value.trim().toLowerCase() === key ? "" : key;
+    input.value = next;
+    this.draft.stamp = next;
+    for (const btn of this.element.querySelectorAll("[data-action='pickStamp']")) {
+      btn.classList.toggle("active", btn.dataset.stamp === next && next !== "");
+    }
+  }
+
   static async #onOpenLinked() {
     if (this.draft.uuid) await openLinkedDocument(this.draft.uuid);
   }
@@ -223,7 +260,7 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onDelete() {
     if (!this.nodeId) return;
-    await recordedDeleteNodes(this.page, [this.nodeId]);
+    await recordedDeleteNodes(this.page, [this.nodeId], { force: true });
     await this.close();
   }
 
@@ -237,6 +274,8 @@ export class NodeEditor extends HandlebarsApplicationMixin(ApplicationV2) {
       body: kind !== "polaroid" ? (data.body ?? "") : "",
       color: (kind === "note" || kind === "question") ? (data.color || null) : null,
       pin: data.pin || DEFAULT_PIN,
+      stamp: String(data.stamp ?? "").trim(),
+      locked: Boolean(data.locked),
       rotation: Number(data.rotation ?? 0),
       uuid: data.uuid || null
     };

@@ -361,6 +361,45 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       pinContextOk = !!pinned && (pinned.id in page.system.nodes) && page.system.nodes[pinned.id].uuid === actor.uuid;
     }
 
+    // 13. Clima policial / organização (v1.2.0): carimbos, trava de cartão, zonas de fundo e renomear/excluir quadro
+    await store.updateNode(page, p1.id, { stamp: "dead", locked: true });
+    await new Promise(r => setTimeout(r, 150));
+    const stampRendered = el.querySelector(`.adv-node[data-node-id="${p1.id}"] .adv-stamp`)?.textContent === "MORTO";
+    const lockedBefore = { x: page.system.nodes[p1.id].x, y: page.system.nodes[p1.id].y };
+    await store.moveNodes(page, { [p1.id]: { x: 999, y: 999 } });
+    await store.deleteNodes(page, [p1.id]);
+    const lockProtected = (p1.id in page.system.nodes)
+      && page.system.nodes[p1.id].x === lockedBefore.x
+      && page.system.nodes[p1.id].y === lockedBefore.y;
+
+    const z1 = await api.recorded.recordedAddZone(page, { x: -40, y: -40, width: 520, height: 340, label: "Cena do Crime", color: "#b3121b" });
+    await new Promise(r => setTimeout(r, 150));
+    const zoneRendered = !!el.querySelector(`.adv-zone[data-zone-id="${z1.id}"]`);
+    const pngWithZonesAndStamp = await api.renderBoardToCanvas(page.system);
+    const pngV12Ok = pngWithZonesAndStamp.width > 200 && pngWithZonesAndStamp.toDataURL("image/png").startsWith("data:image/png;base64,");
+    await api.recorded.recordedDeleteZone(page, z1.id);
+    const zoneDeleted = !(z1.id in page.system.zones);
+    await hist.undo();
+    const zoneRestored = z1.id in page.system.zones;
+
+    // Renomear e excluir quadro (usa o quadro de exemplo para não fechar o quadro do teste)
+    await store.renameBoard(sampleBoard, "Caso Renomeado");
+    const boardRenamed = sampleBoard.name === "Caso Renomeado";
+    const sampleId = sampleBoard.id;
+    await store.deleteBoard(sampleBoard);
+    const boardDeleted = !sampleBoard.parent?.pages?.has(sampleId);
+
+    const v12Ok = {
+      stampRendered,
+      lockProtected,
+      zoneRendered,
+      pngV12Ok,
+      zoneDeleted,
+      zoneRestored,
+      boardRenamed,
+      boardDeleted
+    };
+
     const phase6Ok = {
       pinClearOfActions,
       clickToLinkCreated,
@@ -372,7 +411,8 @@ export async function provar({ rodar, dormir, conferir, usuario }) {
       sampleBackstageIsolated: !!sampleBs && sampleBs.ownership.default === 0 && sampleBs.system.nodeCount >= 1,
       keybindingOk,
       undoRedoOk: deletedViaRecorded && undoneRestored && redoneDeleted,
-      pinContextOk
+      pinContextOk,
+      ...v12Ok
     };
 
     return {

@@ -1,7 +1,7 @@
 /**
  * Operações puras sobre os dados do quadro (sem globais do Foundry, testadas no Node).
  */
-import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_PIN } from "../constants.mjs";
+import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_PIN, DEFAULT_ZONE_COLOR, MIN_ZONE_SIZE, STAMP_PRESETS } from "../constants.mjs";
 
 /** Cores prontas de alfinete para escolha rápida no editor. */
 export const PIN_COLORS = Object.freeze([
@@ -21,6 +21,50 @@ export const NOTE_COLORS = Object.freeze([
   "#b8d8f2",          // azul pálido
   "#e9dec6"           // papel kraft claro
 ]);
+
+/** Cores prontas para zonas de agrupamento no fundo. */
+export const ZONE_COLORS = Object.freeze([
+  DEFAULT_ZONE_COLOR, // âmbar / latão
+  "#b3121b",          // carmesim
+  "#1f4fa3",          // azul arquivo
+  "#2d7a4f",          // verde mapa
+  "#7a2eb2",          // violeta oculto
+  "#8c7e6a"           // sépia neutro
+]);
+
+const STAMP_MAP = new Map(STAMP_PRESETS.map(p => [p.key, p]));
+
+/** Resolve o estilo visual (rótulo traduzido ou texto livre + cor da tinta) de um carimbo. */
+export function resolveStampVisual(rawStamp, localize = null) {
+  const value = String(rawStamp ?? "").trim();
+  if (!value) return null;
+  const preset = STAMP_MAP.get(value.toLowerCase());
+  if (preset) {
+    const key = `ALEM_DO_VEU.Stamp.${preset.key}`;
+    const label = typeof localize === "function" ? localize(key, preset.key.toUpperCase()) : preset.key.toUpperCase();
+    return { key: preset.key, label: String(label).toUpperCase(), color: preset.color, isPreset: true };
+  }
+  return { key: "custom", label: value.toUpperCase(), color: "#a8141c", isPreset: false };
+}
+
+/** Calcula um retângulo de zona que envolve um conjunto de cartões com margem confortável. */
+export function zoneRectForNodes(nodes = [], { padding = 44, topExtra = 34 } = {}) {
+  const list = Array.isArray(nodes) ? nodes : Object.values(nodes ?? {});
+  if (!list.length) return { x: -210, y: -150, width: 420, height: 300 };
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of list) {
+    const m = cardMetricsOf(n.kind);
+    minX = Math.min(minX, n.x);
+    minY = Math.min(minY, n.y);
+    maxX = Math.max(maxX, n.x + m.width);
+    maxY = Math.max(maxY, n.y + m.height);
+  }
+  const x = roundCoord(minX - padding);
+  const y = roundCoord(minY - padding - topExtra);
+  const width = Math.max(MIN_ZONE_SIZE.width, roundCoord((maxX - minX) + padding * 2));
+  const height = Math.max(MIN_ZONE_SIZE.height, roundCoord((maxY - minY) + padding * 2 + topExtra));
+  return { x, y, width, height };
+}
 
 export function roundCoord(n) {
   return Number.isFinite(n) ? Math.round(n) : 0;
@@ -149,11 +193,17 @@ export function mergeBoardView(publicData, backstageData = null, { showBackstage
     }
   }
 
+  const zones = {};
+  for (const [id, zone] of Object.entries(publicData?.zones ?? {})) {
+    zones[id] = { ...zone };
+  }
+
   return {
     theme: publicData?.theme ?? "cork",
     legend: publicData?.legend ?? {},
     nodes,
     links,
+    zones,
     hiddenNodeCount,
     hiddenLinkCount
   };
@@ -179,7 +229,11 @@ export function matchBoardSearch(nodes, links, query) {
   if (!q) return { nodeIds, linkIds };
 
   for (const [id, node] of Object.entries(nodes ?? {})) {
-    if (normalizeSearch(node.caption).includes(q) || normalizeSearch(node.body).includes(q)) {
+    if (
+      normalizeSearch(node.caption).includes(q)
+      || normalizeSearch(node.body).includes(q)
+      || normalizeSearch(node.stamp).includes(q)
+    ) {
       nodeIds.add(id);
     }
   }

@@ -4,8 +4,8 @@
  *
  * Tipos de cartão: polaroid, note (post-it), clipping (recorte), question (pergunta/hipótese).
  */
-import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_QUESTION_COLOR } from "../constants.mjs";
-import { connectedNeighborhood, matchBoardSearch } from "../data/board-ops.mjs";
+import { cardMetricsOf, DEFAULT_NOTE_COLOR, DEFAULT_QUESTION_COLOR, DEFAULT_ZONE_COLOR } from "../constants.mjs";
+import { connectedNeighborhood, matchBoardSearch, resolveStampVisual } from "../data/board-ops.mjs";
 import { dashArray, pinPoint, stringMidpoint, stringPath } from "./strings.mjs";
 import { clampZoom, fitView, nodesBounds, wheelFactor, zoomAt } from "./viewport.mjs";
 
@@ -21,6 +21,7 @@ export class BoardRenderer extends EventTarget {
     this.allowDrop = allowDrop || editable;
     this.labels = {
       link: labels.link ?? "Ligar fio",
+      lock: labels.lock ?? "Travar / destravar cartão",
       edit: labels.edit ?? "Editar",
       open: labels.open ?? "Abrir documento",
       remove: labels.remove ?? "Excluir",
@@ -28,6 +29,8 @@ export class BoardRenderer extends EventTarget {
       hide: labels.hide ?? "Ocultar",
       ping: labels.ping ?? "Apontar (ping)",
       hiddenBadge: labels.hiddenBadge ?? "Oculto",
+      lockedBadge: labels.lockedBadge ?? "Travado no lugar",
+      zoneUntitled: labels.zoneUntitled ?? "Área",
       pinHint: labels.pinHint ?? "Clique ou arraste até outro cartão para ligar um fio"
     };
     this.view = { x: 0, y: 0, zoom: 1 };
@@ -42,6 +45,8 @@ export class BoardRenderer extends EventTarget {
     this.livePositions = new Map();
     /** @type {Map<string, HTMLElement>} */
     this.nodeEls = new Map();
+    /** @type {Map<string, HTMLElement>} */
+    this.zoneEls = new Map();
     /** @type {Map<string, { group: SVGGElement, hit: SVGPathElement, line: SVGPathElement, labelEl: HTMLElement|null }>} */
     this.linkEls = new Map();
     /** @type {Map<string, { el: HTMLElement, timer: any }>} */
@@ -87,6 +92,8 @@ export class BoardRenderer extends EventTarget {
     this.stage.classList.toggle("adv-can-hide", this.canHide);
     this.world = d.createElement("div");
     this.world.className = "adv-world";
+    this.zonesLayer = d.createElement("div");
+    this.zonesLayer.className = "adv-zones";
     this.nodesLayer = d.createElement("div");
     this.nodesLayer.className = "adv-nodes";
     this.svg = d.createElementNS(SVG_NS, "svg");
@@ -102,7 +109,7 @@ export class BoardRenderer extends EventTarget {
     this.marqueeEl = d.createElement("div");
     this.marqueeEl.className = "adv-marquee";
     this.marqueeEl.hidden = true;
-    this.world.append(this.nodesLayer, this.svg, this.labelsLayer, this.presenceLayer, this.marqueeEl);
+    this.world.append(this.zonesLayer, this.nodesLayer, this.svg, this.labelsLayer, this.presenceLayer, this.marqueeEl);
     this.stage.replaceChildren(this.world);
     this.applyView();
   }
@@ -157,7 +164,7 @@ export class BoardRenderer extends EventTarget {
     let drag = null;
 
     stage.addEventListener("pointerdown", event => {
-      const onInteractive = event.target.closest?.(".adv-node, .adv-string-group, .adv-link-label");
+      const onInteractive = event.target.closest?.(".adv-node, .adv-string-group, .adv-link-label, .adv-zone-header, .adv-zone-resize");
       // Shift + botão esquerdo no fundo vazio é reservado para a caixa de seleção múltipla (marquee).
       const pan = (event.button === 1) || (event.button === 0 && !onInteractive && !event.shiftKey);
       if (!pan) return;
@@ -421,8 +428,82 @@ export class BoardRenderer extends EventTarget {
       }
     }
     if (this.#syncLinks(data)) selectionChanged = true;
+    this.#syncZones(data);
     this.applyHighlights();
     if (selectionChanged) this.dispatchEvent(new CustomEvent("selectionchange", { detail: this.selection }));
+  }
+
+  #syncZones(data) {
+    const zones = data?.zones ?? {};
+    const seen = new Set();
+    for (const [id, zone] of Object.entries(zones)) {
+      seen.add(id);
+      let el = this.zoneEls.get(id);
+      if (!el) {
+        el = this.#createZone(id);
+        this.zoneEls.set(id, el);
+        this.zonesLayer.append(el);
+      }
+      this.#updateZone(el, zone);
+    }
+    for (const [id, el] of this.zoneEls) {
+      if (!seen.has(id)) {
+        el.remove();
+        this.zoneEls.delete(id);
+      }
+    }
+  }
+
+  #createZone(id) {
+    const d = this.doc;
+    const el = d.createElement("section");
+    el.className = "adv-zone";
+    el.dataset.zoneId = id;
+
+    const header = d.createElement("header");
+    header.className = "adv-zone-header";
+    const labelEl = d.createElement("span");
+    labelEl.className = "adv-zone-label";
+    const lockIcon = d.createElement("i");
+    lockIcon.className = "fa-solid fa-lock adv-zone-lock-icon";
+
+    const actions = d.createElement("div");
+    actions.className = "adv-zone-actions";
+    const mkBtn = (action, icon, title) => {
+      const btn = d.createElement("button");
+      btn.type = "button";
+      btn.className = `adv-zone-btn adv-zone-btn-${action}`;
+      btn.dataset.zoneAction = action;
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+      btn.innerHTML = `<i class="${icon}"></i>`;
+      return btn;
+    };
+    actions.append(
+      mkBtn("edit", "fa-solid fa-pen", this.labels.edit),
+      mkBtn("lock", "fa-solid fa-lock", this.labels.lock),
+      mkBtn("delete", "fa-solid fa-trash", this.labels.remove)
+    );
+    header.append(lockIcon, labelEl, actions);
+
+    const resize = d.createElement("div");
+    resize.className = "adv-zone-resize";
+
+    el.append(header, resize);
+    return el;
+  }
+
+  #updateZone(el, zone) {
+    el.style.left = `${zone.x}px`;
+    el.style.top = `${zone.y}px`;
+    el.style.width = `${zone.width}px`;
+    el.style.height = `${zone.height}px`;
+    el.style.setProperty("--adv-zone-color", String(zone.color || DEFAULT_ZONE_COLOR));
+    el.classList.toggle("adv-zone-locked", !!zone.locked);
+    const labelEl = el.querySelector(".adv-zone-label");
+    labelEl.textContent = zone.label || this.labels.zoneUntitled;
+    const lockBtnIcon = el.querySelector(".adv-zone-btn-lock i");
+    if (lockBtnIcon) lockBtnIcon.className = zone.locked ? "fa-solid fa-lock-open" : "fa-solid fa-lock";
   }
 
   #createNode(id, kind) {
@@ -441,6 +522,7 @@ export class BoardRenderer extends EventTarget {
     actions.append(
       this.#makeCardBtn("link", "fa-solid fa-diagram-project", this.labels.link),
       this.#makeCardBtn("ping", "fa-solid fa-bullseye", this.labels.ping),
+      this.#makeCardBtn("lock", "fa-solid fa-lock", this.labels.lock),
       this.#makeCardBtn("reveal", "fa-solid fa-eye", this.labels.reveal),
       this.#makeCardBtn("hide", "fa-solid fa-eye-slash", this.labels.hide),
       this.#makeCardBtn("open", "fa-solid fa-up-right-from-square", this.labels.open),
@@ -453,7 +535,16 @@ export class BoardRenderer extends EventTarget {
     hiddenTag.innerHTML = `<i class="fa-solid fa-eye-slash"></i>`;
     hiddenTag.title = this.labels.hiddenBadge;
 
-    el.append(pin, hiddenTag, actions);
+    const lockTag = d.createElement("span");
+    lockTag.className = "adv-lock-tag";
+    lockTag.innerHTML = `<i class="fa-solid fa-lock"></i>`;
+    lockTag.title = this.labels.lockedBadge;
+
+    const stampEl = d.createElement("span");
+    stampEl.className = "adv-stamp";
+    stampEl.hidden = true;
+
+    el.append(pin, hiddenTag, lockTag, actions, stampEl);
 
     if (kind === "polaroid") {
       const photo = d.createElement("div");
@@ -525,9 +616,26 @@ export class BoardRenderer extends EventTarget {
     el.style.setProperty("--adv-pin", String(node.pin || "#b3121b"));
     el.classList.toggle("adv-linked-doc", !!node.uuid);
     el.classList.toggle("adv-hidden", !!node.hidden);
+    el.classList.toggle("adv-locked", !!node.locked);
     el.classList.toggle("adv-selected", this.selectedNodeIds.has(el.dataset.nodeId));
     if (node.uuid) el.dataset.uuid = node.uuid;
     else delete el.dataset.uuid;
+
+    const lockBtnIcon = el.querySelector(".adv-card-btn-lock i");
+    if (lockBtnIcon) lockBtnIcon.className = node.locked ? "fa-solid fa-lock-open" : "fa-solid fa-lock";
+
+    const stampEl = el.querySelector(".adv-stamp");
+    if (stampEl) {
+      const i18n = globalThis.game?.i18n;
+      const stamp = resolveStampVisual(node.stamp, (k, fb) => (i18n?.has?.(k) ? i18n.localize(k) : fb));
+      if (stamp) {
+        stampEl.textContent = stamp.label;
+        stampEl.style.setProperty("--adv-stamp-color", stamp.color);
+        stampEl.hidden = false;
+      } else {
+        stampEl.hidden = true;
+      }
+    }
 
     if (kind === "polaroid") {
       const img = el.querySelector(".adv-photo img");

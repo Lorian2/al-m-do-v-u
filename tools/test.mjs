@@ -13,7 +13,8 @@ import { BOARD_TYPE, cardMetricsOf, DEFAULT_LEGEND, MODULE_ID, NODE_KINDS, POLAR
 import {
   centeredPolaroidPos, clampRotation, connectedNeighborhood, extractDocumentCard,
   findConnectedLinkIds, findExistingLink, matchBoardSearch, mergeBoardView,
-  nodesInRect, randomRotation, roundCoord, slugifyKey, sortedLegendEntries
+  nodesInRect, randomRotation, resolveStampVisual, roundCoord, slugifyKey,
+  sortedLegendEntries, zoneRectForNodes
 } from "../scripts/data/board-ops.mjs";
 import { safePngFilename, wrapTextByChars } from "../scripts/render/export-png.mjs";
 import {
@@ -500,4 +501,24 @@ test("upload: isImageFile e buildUploadFilename geram nomes únicos e seguros", 
     suffix: "xy99"
   });
   assert.equal(pasted, "pista-20261217010203-xy99.webp");
+});
+
+test("board-ops: carimbos (resolveStampVisual), busca por carimbo e zoneRectForNodes", () => {
+  assert.equal(resolveStampVisual(""), null);
+  const dead = resolveStampVisual("dead", (k, fb) => (k.endsWith(".dead") ? "Morto" : fb));
+  assert.equal(dead.label, "MORTO");
+  assert.equal(dead.isPreset, true);
+  const custom = resolveStampVisual("Arconte");
+  assert.equal(custom.label, "ARCONTE");
+  assert.equal(custom.isPreset, false);
+
+  const search = matchBoardSearch({ a: { caption: "X", body: "", stamp: "missing" } }, {}, "missing");
+  assert.deepEqual([...search.nodeIds], ["a"]);
+
+  const zr = zoneRectForNodes([
+    { kind: "polaroid", x: 0, y: 0 },
+    { kind: "polaroid", x: 300, y: 100 }
+  ]);
+  assert.ok(zr.x < 0 && zr.y < 0);
+  assert.ok(zr.width >= 480 && zr.height >= 314);
 });
